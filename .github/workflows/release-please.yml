@@ -95,7 +95,7 @@ jobs:
           fi
 
           # Draft de un push anterior. La API no tiene escritura condicional: se edita,
-          # se relee y, si alguien lo publicó en el intervalo, se restaura.
+          # se relee y, si alguien lo publicó en el intervalo, el tag decide qué notas quedan.
           RELEASE="repos/$GH_REPO/releases/$ID"
           gh api "$RELEASE" > "$RUNNER_TEMP/previous.json"
           if [ "$(jq -r .draft "$RUNNER_TEMP/previous.json")" != "true" ]; then
@@ -104,9 +104,19 @@ jobs:
           fi
           jq -n --rawfile body "$NOTES" --arg target "$GITHUB_SHA" '{body: $body, target_commitish: $target}' \
             | gh api -X PATCH "$RELEASE" --input - --silent
-          if [ "$(gh api "$RELEASE" --jq .draft)" != "true" ]; then
+          if [ "$(gh api "$RELEASE" --jq .draft)" = "true" ]; then
+            exit 0
+          fi
+          PREVIOUS_TARGET=$(jq -r .target_commitish "$RUNNER_TEMP/previous.json")
+          TAG_SHA=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha 2>/dev/null || true)
+          if [ "$TAG_SHA" = "$GITHUB_SHA" ]; then
+            echo "$TAG se publicó sobre $GITHUB_SHA con las notas regeneradas."
+          elif [ "$TAG_SHA" = "$PREVIOUS_TARGET" ]; then
             jq '{body, target_commitish}' "$RUNNER_TEMP/previous.json" | gh api -X PATCH "$RELEASE" --input - --silent
-            echo "::error::$TAG se publicó mientras se regeneraba el draft: se restauraron sus notas. $GITHUB_SHA no quedó en la release."
+            echo "::error::$TAG se publicó sobre $PREVIOUS_TARGET mientras se regeneraba: se restauraron sus notas. $GITHUB_SHA no quedó en la release."
+            exit 1
+          else
+            echo "::error::$TAG se publicó mientras se regeneraba y su tag apunta a ${TAG_SHA:-un commit desconocido}: revisa sus notas a mano."
             exit 1
           fi
 
