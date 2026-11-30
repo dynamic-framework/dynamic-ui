@@ -1492,6 +1492,8 @@ describe('theme-validate — pares horneados', () => {
       root: {
         ...SECTIONED_THEME.root,
         '--bs-primary-text-emphasis': 'rgb(var(--bs-primary-800-rgb))',
+        // El enlace sigue al primary: claro, no se lee sobre el blanco del cuerpo.
+        '--bs-link-color-rgb': 'var(--bs-primary-800-rgb)',
         // Un primary claro tampoco se lee como contorno sobre el fondo del
         // raíz: el botón no pinta relleno y se queda con el paso 500.
         '--bs-btn-outline-primary-color': 'rgb(var(--bs-primary-800-rgb))',
@@ -1752,8 +1754,9 @@ describe('contraste-boton — .btn-outline-* en reposo, hover y active (#1296)',
   ));
 
   /**
-   * El ejemplo con un primary claro, sus tres pares reales corregidos (el
-   * sólido .btn-primary incluido: el blanco horneado da 1.72:1) y un
+   * El ejemplo con un primary claro, sus cuatro pares reales corregidos (el
+   * sólido .btn-primary incluido: el blanco horneado da 1.72:1; y el enlace,
+   * que sigue al primary) y un
    * .btn-outline-primary legible en los tres estados: primary-900 en el raíz y
    * blanco en la zona oscura. Ninguno declara fondo de hover ni de active, así
    * que el botón no se rellena. Chromium: 13.91:1 en el raíz y 14.69:1 en la
@@ -1769,6 +1772,8 @@ describe('contraste-boton — .btn-outline-* en reposo, hover y active (#1296)',
       ...EJEMPLO.root,
       '--bs-primary-text-emphasis': 'rgb(var(--bs-primary-900-rgb))',
       '--bs-btn-primary-color': 'var(--bs-primary-900)',
+      // El enlace sigue al primary: claro, no se lee sobre el blanco del cuerpo.
+      '--bs-link-color-rgb': 'var(--bs-primary-900-rgb)',
     },
     components: [
       ...EJEMPLO.components.map((c: { selector: string; vars?: Record<string, string> }) => (
@@ -4663,6 +4668,132 @@ describe('theme-validate — una zona que no cambia nada no repite el raíz (#13
       expect.stringMatching(/^error contraste-cuerpo: El cuerpo del documento: 1\.\d\d:1 entre --bs-body-color-rgb y --bs-body-bg-rgb/),
     );
     expect(result.status).toBe(1);
+  });
+
+  // El contexto raíz no tiene línea propia: sin estas, el hallazgo sale sin ubicación.
+  it('contraste-cuerpo apunta al fondo cuando el raíz sólo declara el fondo', () => {
+    const result = validateStrict([
+      ':root {',
+      '  --bs-border-color: rgb(var(--bs-gray-100-rgb));',
+      '  --bs-body-bg-rgb: 33, 37, 41;',
+      '  --bs-body-bg: rgb(var(--bs-body-bg-rgb));',
+      '}',
+    ].join('\n'));
+    expect(result.stderr).toMatch(/\.css:3 {2}\[contraste-cuerpo\]/);
+  });
+
+  describe('el CSS de reproducción de la issue', () => {
+    const ZONA_DUP = [
+      ':root,',
+      '[data-bs-theme="dynamic"] {',
+      '  --bs-body-bg-rgb: 255, 255, 255;',
+      '  --bs-body-color-rgb: 16, 24, 40;',
+      '  --bs-border-color: rgb(228, 231, 236);',
+      '}',
+      '',
+      '.list-group {',
+      '  --bs-list-group-color: rgb(255, 255, 255);',
+      '  --bs-list-group-action-color: rgb(255, 255, 255);',
+      '  --bs-list-group-bg: rgb(255, 255, 255);',
+      '}',
+      '',
+      '[data-bs-theme="oscura"] {',
+      '  --bs-body-bg-rgb: 16, 24, 40;',
+      '  --bs-body-color-rgb: 255, 255, 255;',
+      '  --bs-body-bg: rgb(var(--bs-body-bg-rgb));',
+      '  --bs-body-color: rgb(var(--bs-body-color-rgb));',
+      '}',
+      '',
+      '[data-bs-theme="promo"] .btn {',
+      '  --bs-btn-padding-x: 1.5rem;',
+      '}',
+    ].join('\n');
+    const listGroup = (result: Run) => findings(result, 'contraste-horneado')
+      .filter((f) => f.includes('.list-group-item'));
+
+    // `oscura` cambia el cuerpo, no la lista: la lista sale sólo en el raíz.
+    it('la lista rota del raíz sale una vez, sin sufijo de zona', () => {
+      expect(listGroup(validateStrict(ZONA_DUP))).toEqual([
+        expect.stringMatching(/^error contraste-horneado: "\.list-group-item": 1\.00:1/),
+        expect.stringMatching(/^error contraste-horneado: "\.list-group-item-action": 1\.00:1/),
+      ]);
+    });
+
+    it('la zona que sí cambia el fondo de la lista conserva sus hallazgos', () => {
+      const css = `${ZONA_DUP}\n\n[data-bs-theme="oscura"] .list-group {\n`
+        + '  --bs-list-group-bg: rgb(245, 245, 245);\n}';
+      expect(listGroup(validateStrict(css))).toEqual([
+        expect.stringMatching(/^error contraste-horneado: "\.list-group-item": 1\.00:1/),
+        expect.stringMatching(/^error contraste-horneado: "\.list-group-item dentro de \[data-bs-theme="oscura"\]": 1\.09:1/),
+        expect.stringMatching(/^error contraste-horneado: "\.list-group-item-action": 1\.00:1/),
+        expect.stringMatching(/^error contraste-horneado: "\.list-group-item-action dentro de \[data-bs-theme="oscura"\]": 1\.09:1/),
+      ]);
+    });
+  });
+
+  describe('el enlace', () => {
+    /** Raíz legible salvo el enlace, casi blanco sobre blanco. */
+    const withLink = (...zones: string[]) => [
+      ':root {',
+      '  --bs-body-color-rgb: 16, 24, 40;',
+      '  --bs-body-bg-rgb: 255, 255, 255;',
+      '  --bs-border-color: rgb(228, 231, 236);',
+      '  --bs-link-color-rgb: 240, 240, 240;',
+      '  --bs-link-color: rgb(var(--bs-link-color-rgb));',
+      '}',
+      ...zones.map((zone) => `\n[data-bs-theme="${zone}"] .card {\n  --bs-card-border-color: rgb(0, 0, 255);\n}`),
+    ].join('\n');
+
+    it('se mide en el raíz aunque no haya zonas', () => {
+      const result = validateStrict(withLink());
+      expect(findings(result)).toEqual([
+        expect.stringMatching(/^error contraste-enlace: El documento: el enlace da 1\.14:1/),
+      ]);
+      expect(result.stderr).toMatch(/\.css:5 {2}\[contraste-enlace\]/);
+    });
+
+    it('una zona que no lo cambia no lo repite', () => {
+      expect(findings(validateStrict(withLink('azul', 'verde')))).toEqual([
+        expect.stringMatching(/^error contraste-enlace: El documento: el enlace da 1\.14:1/),
+      ]);
+    });
+
+    it('una zona que cambia el fondo lo mide por su cuenta', () => {
+      const css = `${withLink()}\n\n[data-bs-theme="gris"] {\n`
+        + '  --bs-body-bg-rgb: 200, 200, 200;\n'
+        + '  --bs-body-bg: rgb(var(--bs-body-bg-rgb));\n}';
+      expect(findings(validateStrict(css), 'contraste-enlace-zona')).toEqual([
+        expect.stringMatching(/^error contraste-enlace-zona: Zona "gris": el enlace da 1\.\d\d:1/),
+      ]);
+    });
+  });
+
+  // Un lado sin resolver también repite al raíz si falla por la misma razón.
+  it('contraste-irresoluble del raíz no se repite en una zona que no cambia nada', () => {
+    const css = [
+      ':root {',
+      '  --bs-body-color-rgb: var(--bs-body-color-rgb);',
+      '  --bs-body-bg-rgb: 255, 255, 255;',
+      '  --bs-border-color: rgb(228, 231, 236);',
+      '}',
+      '',
+      '[data-bs-theme="azul"] .card {',
+      '  --bs-card-border-color: rgb(0, 0, 255);',
+      '}',
+    ].join('\n');
+    const result = validateStrict(css);
+    expect(result.stderr).toMatch(/\.css:2 {2}\[contraste-irresoluble\]\n {2}No se pudo medir el cuerpo del documento/);
+    expect(result.stderr).not.toContain('azul');
+  });
+
+  it('contraste-cuerpo apunta al token cuando el raíz no declara el par', () => {
+    const result = validateStrict([
+      ':root {',
+      '  --bs-gray-900-rgb: 250, 250, 250;',
+      '  --bs-gray-900: rgb(var(--bs-gray-900-rgb));',
+      '}',
+    ].join('\n'));
+    expect(result.stderr).toMatch(/\.css:2 {2}\[contraste-cuerpo\]/);
   });
 });
 

@@ -485,8 +485,8 @@ salida respeta*).
 `triplete`, `wrapper`, `rampa-incompleta`, `rampa-inexistente`,
 `rampa-irresoluble`, `paso-500`, `superficie-faltante`, `superficie-heredada`, `border-color`,
 `where`, `vacio`, `ciclo`, `triplete-sin-envolver`, `wrapper-faltante-zona`, `tipografia`, `tipografia-breakpoint`, `tipografia-familia`, `monotonia`,
-`contraste-boton`, `contraste-nav-pills`, `contraste-zona`, `contraste-superficie`,
-`contraste-enlace-zona`, `contraste-horneado`, `contraste-preexistente` y
+`contraste-boton`, `contraste-nav-pills`, `contraste-cuerpo`, `contraste-zona`, `contraste-superficie`,
+`contraste-enlace`, `contraste-enlace-zona`, `contraste-horneado`, `contraste-preexistente` y
 `contraste-irresoluble`. Sale con 1 si hay errores;
 `--strict` hace fallar también con avisos (no con notas), y `--min-contrast N` cambia el umbral
 (4.5 por defecto, WCAG 2.x AA para texto normal).
@@ -632,6 +632,12 @@ selector que alcanzaría al componente por otra vía (`.sidebar :is(.nav-pills)`
   un theme no declara. Se miden en el raíz y dentro de cada zona, porque una
   zona que mueve la superficie los cambia sin tocar ninguno. Son error, salvo
   `.text-bg-secondary`, que es advertencia por no ser corregible desde el theme.
+- `contraste-enlace` — `--bs-link-color-rgb` sobre `--bs-body-bg-rgb` del raíz.
+  Si el theme no declara el enlace, sigue a `--bs-primary-rgb`: un primary claro
+  lo deja ilegible sobre un fondo claro. Entre 3:1 y 4.5:1 es aviso, no error: el
+  enlace se distingue del fondo pero su texto no llega a AA.
+- `contraste-enlace-zona` — el mismo par, medido dentro de una zona que lo
+  cambia, con los mismos umbrales.
 
 Una zona sólo reporta un par **cuando lo cambia**. Si resuelve los mismos dos
 colores que el raíz, el hallazgo ya salió arriba y repetirlo por zona no añade
@@ -639,14 +645,13 @@ ningún problema: multiplicaría la cuenta y mandaría el arreglo al sitio
 equivocado, pidiendo declarar algo dentro de la zona cuando lo que hay que tocar
 es el raíz. La comparación es por el color que cada contexto **resuelve**, no por
 lo que declara: una zona que reescribe el token y llega al mismo color tampoco
-repite. Vale para `contraste-horneado` y para el par del cuerpo.
+repite. Un lado que no se resuelve repite al raíz si falla por la misma razón.
+Vale para `contraste-horneado`, el par del cuerpo, el enlace y el
+`contraste-irresoluble` de cada uno.
 
 Importa porque una zona existe en cuanto un selector de componente la nombra: un
 `[data-bs-theme="<zona>"] .card` que sólo toca el borde ya crea la zona, y antes
 eso bastaba para duplicar el raíz entero.
-- `contraste-enlace-zona` — `--bs-link-color-rgb` sobre el fondo de la zona.
-  Entre 3:1 y 4.5:1 es aviso, no error: el enlace se distingue del fondo pero su
-  texto no llega a AA.
 
 ### Los pares horneados
 
