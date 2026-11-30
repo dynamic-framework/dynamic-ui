@@ -25,8 +25,9 @@ const run = ({ label, cmd }) => {
 [
   { label: 'ESLint', cmd: 'npm run eslint' },
   { label: 'Stylelint', cmd: 'npm run stylelint' },
-  { label: 'Tests', cmd: 'npm run test' },
+  // Build first: tests/style/*.spec.ts read the compiled CSS in dist/, same order as checks.yml.
   { label: 'Build', cmd: 'npm run build' },
+  { label: 'Tests', cmd: 'npm run test' },
 ].forEach(run);
 
 console.log('\n✨ All checks passed successfully.');
