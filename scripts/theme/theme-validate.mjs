@@ -1099,73 +1099,119 @@ if (char === '.' && compound[end + 1] !== '\\') classes.push(name);
     }
   }
 
-  // R12 — zonas. Una zona reescribe la paleta de su subárbol, así que su par
-  // cuerpo/fondo hay que medirlo otra vez dentro de ella. Lo que la zona no
-  // declara vale lo que valía en el raíz, ya calculado: un texto del raíz que
+  /*
+   * Una zona que no mueve ninguno de los dos lados de un par lo deja exactamente
+   * como está en el raíz: mismo color, mismo ratio, misma línea. Reportarlo otra
+   * vez por cada zona multiplica la cuenta sin añadir un solo problema, y manda
+   * el arreglo al sitio equivocado —pide declarar algo dentro de la zona cuando
+   * lo que hay que tocar es el raíz—. Cada zona se compara con el raíz por lo
+   * que RESUELVE, no por lo que declara: una zona puede reescribir el token y
+   * llegar al mismo color, y eso tampoco es un hallazgo nuevo. Un lado que no
+   * se resuelve repite al raíz si falla por la misma razón.
+   */
+  const sameRgb = (a, b) => a && b && a.r === b.r && a.g === b.g && a.b === b.b;
+  const sameSide = (a, b) => (a.rgb ? sameRgb(a.rgb, b.rgb) : !b.rgb && a.reason === b.reason);
+  const repeatsRoot = (rootSides, fg, bg) => rootSides
+    && sameSide(fg, rootSides.fg) && sameSide(bg, rootSides.bg);
+  // Línea de un hallazgo de par: la primera de `names` que declara el contexto y,
+  // sólo en el raíz, la del token del que sale cada lado o donde falla su cadena
+  // (en una zona ese token puede resolverse en el raíz, no en la zona).
+  const pairLine = (ctx, names, sides = []) => [
+    ...names,
+    ...(ctx.zone ? [] : sides.map((side) => side.token ?? side.origin)),
+  ].map((name) => ctx.own.get(name)?.line).find((line) => line != null) ?? ctx.line;
+  const BODY_PAIR = ['--bs-body-color-rgb', '--bs-body-bg-rgb'];
+
+  // R12 — el par cuerpo/fondo de cada contexto. Una zona reescribe la paleta de
+  // su subárbol, así que hay que medirlo otra vez dentro de ella. Lo que la zona
+  // no declara vale lo que valía en el raíz, ya calculado: un texto del raíz que
   // apunta a un token no cambia porque la zona cambie el token.
-  for (const ctx of zoneContexts) {
+  //
+  // El raíz se mide igual que las zonas, y antes que ellas. Antes sólo se medían
+  // las zonas, así que un raíz con el par roto no se reportaba por sí mismo: lo
+  // delataba cada zona que lo heredaba, repetido y señalando el sitio
+  // equivocado. Midiéndolo aquí sale una vez, donde está el arreglo.
+  let rootBody = null;
+  for (const ctx of contexts) {
     const bg = ctx.lookup('--bs-body-bg-rgb');
     const fg = ctx.lookup('--bs-body-color-rgb');
-    const where = zoneSelector(ctx.zone);
+    const where = ctx.zone ? zoneSelector(ctx.zone) : ':root';
+
+    if (!ctx.zone) rootBody = { fg, bg };
+    // La zona que resuelve el mismo par que el raíz no añade nada: ya se
+    // reportó arriba, y el arreglo está allí.
+    else if (repeatsRoot(rootBody, fg, bg)) continue;
 
     if (!fg.rgb || !bg.rgb) {
       if (!explainedByR1(ctx, null, fg, bg)) {
         warn(
           'contraste-irresoluble',
-            `No se pudo medir el cuerpo de la zona "${ctx.zone}": ${fg.reason ?? bg.reason}.`,
-          ctx.line,
+          ctx.zone
+            ? `No se pudo medir el cuerpo de la zona "${ctx.zone}": ${fg.reason ?? bg.reason}.`
+            : `No se pudo medir el cuerpo del documento: ${fg.reason ?? bg.reason}.`,
+          pairLine(ctx, BODY_PAIR, [fg, bg]),
         );
       }
-    } else {
-      const ratio = contrast(fg.rgb, bg.rgb);
-      if (ratio < minContrast) {
-        fail(
-          'contraste-zona',
-          `Zona "${ctx.zone}": ${ratio.toFixed(2)}:1 entre --bs-body-color-rgb y `
-          + `--bs-body-bg-rgb, por debajo del ${minContrast}:1 de WCAG 2.x AA. Todo el texto `
-          + `de ${where} hereda este par, así que la zona entera queda ilegible, no un componente.`,
-          ctx.own.get('--bs-body-color-rgb')?.line ?? ctx.line,
-        );
-      }
+      continue;
     }
 
-    /*
-     * El enlace se mide declare la zona su color o no. Lo que hereda del raíz
-     * es un color ya resuelto contra la paleta clara, así que la zona que sólo
-     * oscurece el fondo lo deja igual: ése es justo el caso que hay que
-     * reportar. Condicionarlo a la declaración haría que la regla sólo
-     * revisara los themes que ya habían pensado en el enlace.
-     */
-    const linkDecl = ctx.own.get('--bs-link-color-rgb');
+    const ratio = contrast(fg.rgb, bg.rgb);
+    if (ratio >= minContrast) continue;
+    fail(
+      ctx.zone ? 'contraste-zona' : 'contraste-cuerpo',
+      (ctx.zone ? `Zona "${ctx.zone}"` : 'El cuerpo del documento')
+      + `: ${ratio.toFixed(2)}:1 entre --bs-body-color-rgb y `
+      + `--bs-body-bg-rgb, por debajo del ${minContrast}:1 de WCAG 2.x AA. Todo el texto `
+      + `de ${where} hereda este par, así que ${ctx.zone ? 'la zona entera queda' : 'la página entera queda'} `
+      + 'ilegible, no un componente.',
+      pairLine(ctx, BODY_PAIR, [fg, bg]),
+    );
+  }
+
+  /*
+   * El enlace se mide declare el contexto su color o no. Lo que una zona hereda
+   * del raíz es un color ya resuelto contra la paleta clara, así que la zona que
+   * sólo oscurece el fondo lo deja igual: ése es justo el caso que hay que
+   * reportar. Condicionarlo a la declaración haría que la regla sólo revisara
+   * los themes que ya habían pensado en el enlace. Como el cuerpo, se mide
+   * primero en el raíz y una zona sólo lo reporta si cambia el enlace o el fondo.
+   */
+  let rootLink = null;
+  for (const ctx of contexts) {
+    const bg = ctx.lookup('--bs-body-bg-rgb');
+    // Un fondo sin resolver ya lo avisó el par del cuerpo.
     if (!bg.rgb) continue;
     const link = ctx.lookup('--bs-link-color-rgb');
+    if (!ctx.zone) rootLink = { fg: link, bg };
+    else if (repeatsRoot(rootLink, link, bg)) continue;
+
+    const label = ctx.zone ? `de la zona "${ctx.zone}"` : 'del documento';
     if (!link.rgb) {
       if (explainedByR1(ctx, null, link)) continue;
       warn(
         'contraste-irresoluble',
-        `No se pudo medir el enlace de la zona "${ctx.zone}": ${link.reason}.`,
-        linkDecl?.line ?? ctx.line,
+        `No se pudo medir el enlace ${label}: ${link.reason}.`,
+        pairLine(ctx, ['--bs-link-color-rgb'], [link]),
       );
       continue;
     }
     const ratio = contrast(link.rgb, bg.rgb);
     if (ratio >= minContrast) continue;
-    const detail = `Zona "${ctx.zone}": el enlace da ${ratio.toFixed(2)}:1 entre `
-      + `--bs-link-color-rgb y el fondo de la zona, bajo el ${minContrast}:1 de WCAG 2.x AA.`;
+    const rule = ctx.zone ? 'contraste-enlace-zona' : 'contraste-enlace';
+    const detail = (ctx.zone ? `Zona "${ctx.zone}"` : 'El documento')
+      + `: el enlace da ${ratio.toFixed(2)}:1 entre --bs-link-color-rgb y el fondo `
+      + `${ctx.zone ? 'de la zona' : 'del cuerpo'}, bajo el ${minContrast}:1 de WCAG 2.x AA.`;
+    const line = pairLine(ctx, ['--bs-link-color-rgb'], [link, bg]);
     if (ratio >= 3) {
       warn(
-        'contraste-enlace-zona',
+        rule,
         `${detail} Pasa el 3:1 de componente gráfico, así que el enlace se distingue del `
         + 'fondo, pero su texto no llega a AA. Revísalo con diseño antes de darlo por bueno.',
-        linkDecl?.line ?? ctx.line,
+        line,
       );
       continue;
     }
-    fail(
-      'contraste-enlace-zona',
-      `${detail} Ni siquiera llega al 3:1 mínimo para distinguirse del fondo.`,
-      linkDecl?.line ?? ctx.line,
-    );
+    fail(rule, `${detail} Ni siquiera llega al 3:1 mínimo para distinguirse del fondo.`, line);
   }
 
   // R13 — pares horneados. Son los que la librería resuelve por su cuenta y el
@@ -1208,6 +1254,9 @@ if (char === '.' && compound[end + 1] !== '\\') classes.push(name);
   const [libraryContext] = buildContexts([], new Map());
 
   for (const pair of bakedPairs) {
+    // Lo que el raíz resolvió para este par, o null si allí no se midió. El
+    // raíz es el primer contexto, así que para cuando llega una zona ya está.
+    let rootSides = null;
     for (const ctx of contexts) {
       // Un botón con override propio no es un par horneado: lo mide R10, que
       // conoce el bloque concreto y el contexto en el que se ve.
@@ -1247,6 +1296,8 @@ if (char === '.' && compound[end + 1] !== '\\') classes.push(name);
       }
       const fg = measureSide(ctx, element, pair.fg.variable);
       const bg = measureSide(ctx, element, pair.bg.variable, { background: true });
+      if (!ctx.zone) rootSides = { fg, bg };
+      else if (repeatsRoot(rootSides, fg, bg)) continue;
       const where = `${pair.component}${inContext(ctx)}${pair.stateLabel ? `, ${pair.stateLabel}` : ''}`;
 
       if (!fg.rgb || !bg.rgb) {

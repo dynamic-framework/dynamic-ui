@@ -590,7 +590,8 @@ export function holdsBareTriplet(value) {
  * resultado lleva `kind`: 'triplet' si sale de un triplete y 'color' si sale de
  * un wrapper o un literal.
  * `unwrappedIn` nombra la primera variable sin `-rgb` que recibe un triplete sin
- * envolver.
+ * envolver. Un resultado sin color lleva `origin`: la declaración del theme más
+ * interna de la cadena, para ubicar el fallo.
  */
 export function resolveInherited(name, own, resolveParent, seen = new Set()) {
   if (!own.has(name)) return resolveParent(name);
@@ -601,7 +602,10 @@ export function resolveInherited(name, own, resolveParent, seen = new Set()) {
   // hacia ella, cada variable del camino es parte del ciclo.
   if (seen.has(name)) return { rgb: null, reason: `ciclo de var() en ${name}`, cycle: name };
   const path = new Set(seen).add(name);
-  const result = resolveOwn(name, own, resolveParent, path);
+  let result = resolveOwn(name, own, resolveParent, path);
+  if (!result.rgb && !result.origin && (own.get(name).source ?? 'theme') === 'theme') {
+    result = { ...result, origin: name };
+  }
   if (result.cycle !== name) return result;
   // Al salir del ciclo, la variable es inválida para quien la lea desde fuera,
   // como una que no existe: su respaldo, si lo tiene, sí entra.
