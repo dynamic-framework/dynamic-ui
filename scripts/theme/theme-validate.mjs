@@ -1114,11 +1114,11 @@ if (char === '.' && compound[end + 1] !== '\\') classes.push(name);
   const repeatsRoot = (rootSides, fg, bg) => rootSides
     && sameSide(fg, rootSides.fg) && sameSide(bg, rootSides.bg);
   // Línea de un hallazgo de par: la primera de `names` que declara el contexto y,
-  // sólo en el raíz, la del token del que sale cada lado (en una zona ese token
-  // puede resolverse en el raíz, no en la zona).
+  // sólo en el raíz, la del token del que sale cada lado o donde falla su cadena
+  // (en una zona ese token puede resolverse en el raíz, no en la zona).
   const pairLine = (ctx, names, sides = []) => [
     ...names,
-    ...(ctx.zone ? [] : sides.map((side) => side.token)),
+    ...(ctx.zone ? [] : sides.map((side) => side.token ?? side.origin)),
   ].map((name) => ctx.own.get(name)?.line).find((line) => line != null) ?? ctx.line;
   const BODY_PAIR = ['--bs-body-color-rgb', '--bs-body-bg-rgb'];
 
@@ -1149,7 +1149,7 @@ if (char === '.' && compound[end + 1] !== '\\') classes.push(name);
           ctx.zone
             ? `No se pudo medir el cuerpo de la zona "${ctx.zone}": ${fg.reason ?? bg.reason}.`
             : `No se pudo medir el cuerpo del documento: ${fg.reason ?? bg.reason}.`,
-          pairLine(ctx, BODY_PAIR),
+          pairLine(ctx, BODY_PAIR, [fg, bg]),
         );
       }
       continue;
@@ -1191,7 +1191,7 @@ if (char === '.' && compound[end + 1] !== '\\') classes.push(name);
       warn(
         'contraste-irresoluble',
         `No se pudo medir el enlace ${label}: ${link.reason}.`,
-        pairLine(ctx, ['--bs-link-color-rgb']),
+        pairLine(ctx, ['--bs-link-color-rgb'], [link]),
       );
       continue;
     }

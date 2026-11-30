@@ -4786,6 +4786,18 @@ describe('theme-validate — una zona que no cambia nada no repite el raíz (#13
     expect(result.stderr).not.toContain('azul');
   });
 
+  // El par no se declara y la cadena falla en un token del theme: la línea es la de ese token.
+  it.each([
+    ['cuerpo', '--bs-gray-900-rgb: var(--bs-missing-rgb);'],
+    ['cuerpo', '--bs-gray-900-rgb: var(--bs-gray-900-rgb);'],
+    ['enlace', '--bs-primary-rgb: var(--bs-missing-rgb);'],
+  ])('contraste-irresoluble del %s apunta al token donde falla: %s', (pair, declaration) => {
+    const result = validateStrict(`:root {\n  ${declaration}\n}`);
+    expect(result.stderr).toMatch(new RegExp(
+      `\\.css:2 {2}\\[contraste-irresoluble\\]\\n {2}No se pudo medir el ${pair} del documento`,
+    ));
+  });
+
   it('contraste-cuerpo apunta al token cuando el raíz no declara el par', () => {
     const result = validateStrict([
       ':root {',
