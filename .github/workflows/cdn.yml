@@ -47,21 +47,38 @@ jobs:
         run: npm run validate:registry
       - name: Validate token-overrides.json against token-overrides.v1.json
         run: npm run validate:token-overrides
-      - name: Fetch existing manifest from CDN
+      - name: Fetch existing manifest from S3
         run: |
+          # Se lee por el endpoint HTTPS público del bucket, no por el CDN: una copia
+          # cacheada en Cloudflare haría que el índice nuevo perdiera las versiones
+          # publicadas después. El índice se sube con --acl public-read, así que no
+          # hacen falta credenciales. Corre antes de "Publish to CDN".
           HTTP_STATUS=$(curl -s -o /tmp/manifest-prev.json -w "%{http_code}" \
-            ${{ env.CDN_BASE_URL }}/manifest.json)
-          if [ "$HTTP_STATUS" = "200" ]; then
-            echo "Manifest fetched (200)."
-          elif [ "$HTTP_STATUS" = "404" ] || [ "$HTTP_STATUS" = "403" ]; then
-            echo "Manifest not found ($HTTP_STATUS) — first publish, starting fresh."
-            echo '{"versions":{}}' > /tmp/manifest-prev.json
-          else
-            echo "::error::Unexpected HTTP status $HTTP_STATUS fetching manifest. Aborting to protect version history."
+            https://dynamicframework-cdn.s3.amazonaws.com/assets/manifest.json)
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "::error::No se pudo leer el índice anterior desde S3 (HTTP $HTTP_STATUS). El índice existe desde 2.5.1 y nunca debe empezar de cero; se detiene el job antes de publicar nada."
             exit 1
           fi
+          if ! jq -e .versions /tmp/manifest-prev.json > /dev/null; then
+            echo "::error::El índice anterior leído desde S3 no tiene un objeto \"versions\" válido; se detiene el job antes de publicar nada."
+            exit 1
+          fi
+          echo "Índice anterior leído desde S3: $(jq '.versions | length' /tmp/manifest-prev.json) versiones, latest $(jq -r '.latest' /tmp/manifest-prev.json)."
       - name: Generate manifest
-        run: node scripts/generate-manifest.mjs /tmp/manifest-prev.json
+        id: manifest
+        run: |
+          node scripts/generate-manifest.mjs /tmp/manifest-prev.json
+          # Las rutas latest/ solo se publican si esta versión es el latest del
+          # índice: un backport (p. ej. 2.11.1 después de 2.12.0) o un prerelease
+          # se publican solo en su ruta versionada.
+          LATEST=$(jq -r '.latest' registry/manifest.json)
+          if [ "$LATEST" = "${RELEASE_TAG#v}" ]; then
+            echo "is_latest=true" >> "$GITHUB_OUTPUT"
+            echo "Esta versión es el latest del índice: se publican también las rutas latest/."
+          else
+            echo "is_latest=false" >> "$GITHUB_OUTPUT"
+            echo "El latest del índice sigue siendo $LATEST: no se tocan las rutas latest/."
+          fi
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           RELEASE_PUBLISHED_AT: ${{ github.event.release.published_at }}
@@ -84,10 +101,10 @@ jobs:
           aws-region: us-east-1
       - name: Publish to CDN
         run: |
-          if [[ "${{ steps.version.outputs.semver }}" == *"-"* ]]; then
-            npm run publish:cdn-version
-          else
+          if [ "${{ steps.manifest.outputs.is_latest }}" = "true" ]; then
             npm run publish:cdn
+          else
+            npm run publish:cdn-version
           fi
       - name: Upload api.json to CDN (versioned)
         run: |
@@ -107,22 +124,22 @@ jobs:
             s3://dynamicframework-cdn/assets/${{ steps.version.outputs.semver }}/ui-react/manifests/docs.json \
             --acl public-read \
             --cache-control "public, max-age=31536000, immutable"
-      - name: Upload api.json to CDN (latest — stable releases only)
-        if: ${{ !contains(steps.version.outputs.semver, '-') }}
+      - name: Upload api.json to CDN (latest — manifest latest only)
+        if: ${{ steps.manifest.outputs.is_latest == 'true' }}
         run: |
           aws s3 cp registry/api.json \
             s3://dynamicframework-cdn/assets/latest/ui-react/api.json \
             --acl public-read \
             --cache-control "public, max-age=300, must-revalidate"
-      - name: Upload Storybook components manifest to CDN (latest — stable releases only)
-        if: ${{ !contains(steps.version.outputs.semver, '-') }}
+      - name: Upload Storybook components manifest to CDN (latest — manifest latest only)
+        if: ${{ steps.manifest.outputs.is_latest == 'true' }}
         run: |
           aws s3 cp docs/manifests/components.json \
             s3://dynamicframework-cdn/assets/latest/ui-react/manifests/components.json \
             --acl public-read \
             --cache-control "public, max-age=300, must-revalidate"
-      - name: Upload Storybook docs manifest to CDN (latest — stable releases only)
-        if: ${{ !contains(steps.version.outputs.semver, '-') }}
+      - name: Upload Storybook docs manifest to CDN (latest — manifest latest only)
+        if: ${{ steps.manifest.outputs.is_latest == 'true' }}
         run: |
           aws s3 cp docs/manifests/docs.json \
             s3://dynamicframework-cdn/assets/latest/ui-react/manifests/docs.json \
@@ -134,8 +151,8 @@ jobs:
             s3://dynamicframework-cdn/assets/${{ steps.version.outputs.semver }}/ui-react/icons-core.json \
             --acl public-read \
             --cache-control "public, max-age=31536000, immutable"
-      - name: Upload icons-core.json to CDN (latest — stable releases only)
-        if: ${{ !contains(steps.version.outputs.semver, '-') }}
+      - name: Upload icons-core.json to CDN (latest — manifest latest only)
+        if: ${{ steps.manifest.outputs.is_latest == 'true' }}
         run: |
           aws s3 cp dist/icons-core.json \
             s3://dynamicframework-cdn/assets/latest/ui-react/icons-core.json \
@@ -153,13 +170,50 @@ jobs:
             s3://dynamicframework-cdn/assets/${{ steps.version.outputs.semver }}/ui-react/tokens/token-overrides.json \
             --acl public-read \
             --cache-control "public, max-age=31536000, immutable"
-      - name: Upload token-overrides.json to CDN (latest — stable releases only)
-        if: ${{ !contains(steps.version.outputs.semver, '-') }}
+      - name: Upload token-overrides.json to CDN (latest — manifest latest only)
+        if: ${{ steps.manifest.outputs.is_latest == 'true' }}
         run: |
           aws s3 cp registry/token-overrides.json \
             s3://dynamicframework-cdn/assets/latest/ui-react/tokens/token-overrides.json \
             --acl public-read \
             --cache-control "public, max-age=300, must-revalidate"
+      - name: Publish custom property diff to CDN
+        # Informativo: si falla, la versión sale sin tokens/changes.json y el resto
+        # de la publicación sigue.
+        continue-on-error: true
+        env:
+          SEMVER: ${{ steps.version.outputs.semver }}
+          IS_LATEST: ${{ steps.manifest.outputs.is_latest }}
+        run: |
+          # Sin esto, si el diff falla, latest/ seguiría sirviendo el de la versión anterior.
+          if [ "$IS_LATEST" = "true" ]; then
+            aws s3 rm s3://dynamicframework-cdn/assets/latest/ui-react/tokens/changes.json
+          fi
+          # Mayor versión estable del índice menor a esta (sin prerelease): en un
+          # backport, 2.11.1 compara contra 2.11.0; un 2.13.0-rc.1, contra 2.12.x.
+          BASE="${SEMVER%%[-+]*}"
+          PREV=$(jq -r '.versions | keys[]' /tmp/manifest-prev.json \
+            | { grep -xE '[0-9]+\.[0-9]+\.[0-9]+' || true; echo "$BASE"; } \
+            | sort -uV | grep -x -B1 "$BASE" | head -n -1)
+          if [ -z "$PREV" ]; then
+            echo "::warning::No hay versión estable anterior a $SEMVER en el índice; no se publica tokens/changes.json."
+            exit 0
+          fi
+          # Desde el bucket y no desde el CDN, por la misma razón que el índice.
+          curl -sf -o /tmp/theme-diff-prev.css \
+            "https://dynamicframework-cdn.s3.amazonaws.com/assets/$PREV/ui-react/css/dynamic-ui.css"
+          npm run theme:diff -- /tmp/theme-diff-prev.css dist/css/dynamic-ui.css --out /tmp/theme-diff.json
+          aws s3 cp /tmp/theme-diff.json \
+            "s3://dynamicframework-cdn/assets/$SEMVER/ui-react/tokens/changes.json" \
+            --acl public-read \
+            --cache-control "public, max-age=31536000, immutable"
+          if [ "$IS_LATEST" = "true" ]; then
+            aws s3 cp /tmp/theme-diff.json \
+              s3://dynamicframework-cdn/assets/latest/ui-react/tokens/changes.json \
+              --acl public-read \
+              --cache-control "public, max-age=300, must-revalidate"
+          fi
+          echo "Diff de custom properties y clases $PREV → $SEMVER publicado en tokens/changes.json (latest: $IS_LATEST)." >> "$GITHUB_STEP_SUMMARY"
       - name: Upload token-overrides JSON Schema to CDN
         run: |
           aws s3 cp registry/schema/token-overrides.v1.json \
@@ -176,7 +230,7 @@ jobs:
         run: |
           PATHS=("api.json" "manifests/components.json" "manifests/docs.json" "tokens/token-overrides.json" "icons-core.json")
           BASES=("${{ env.CDN_BASE_URL }}/${{ steps.version.outputs.semver }}/ui-react")
-          if [[ "${{ steps.version.outputs.semver }}" != *"-"* ]]; then
+          if [ "${{ steps.manifest.outputs.is_latest }}" = "true" ]; then
             BASES+=("${{ env.CDN_BASE_URL }}/latest/ui-react")
           fi
           for BASE in "${BASES[@]}"; do
@@ -212,3 +266,13 @@ jobs:
               fi
             done
           done
+      - name: Remind Cloudflare cache invalidation
+        run: |
+          MSG="Invalidar la caché de Cloudflare de cdn.dynamicframework.dev/assets/ (todo lo que está debajo)"
+          CHECK='curl -s https://cdn.dynamicframework.dev/assets/manifest.json | jq -r .latest'
+          echo "::notice::$MSG. Comprobación: $CHECK"
+          {
+            echo "$MSG"
+            echo ""
+            echo "Comprobación: \`$CHECK\`"
+          } >> "$GITHUB_STEP_SUMMARY"

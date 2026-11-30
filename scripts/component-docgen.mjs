@@ -347,10 +347,10 @@ function collectProjectTypes(type, checker, found, seen = new Set()) {
 }
 
 /* eslint-disable no-bitwise */
-const PRIMITIVE_OR_LITERAL = ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike
+export const PRIMITIVE_OR_LITERAL = ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike
   | ts.TypeFlags.BooleanLike | ts.TypeFlags.BigIntLike | ts.TypeFlags.Null | ts.TypeFlags.Undefined;
 
-const ALIAS_FORMAT = ts.TypeFormatFlags.InTypeAlias | ts.TypeFormatFlags.NoTruncation;
+export const ALIAS_FORMAT = ts.TypeFormatFlags.InTypeAlias | ts.TypeFormatFlags.NoTruncation;
 /* eslint-enable no-bitwise */
 
 /**
@@ -404,6 +404,30 @@ function typeDefinition(symbol, checker, knownTypeNames) {
   return { description, ...info };
 }
 
+/** Marcador con el que el checker trunca un tipo largo (`... 7 more ...`). */
+export const TRUNCATED = /\.\.\. \d+ more \.\.\./;
+
+/** ¿Es un parámetro de tipo, directo o como miembro de una unión? (`IsMulti | undefined`) */
+function hasTypeParameter(type) {
+  // eslint-disable-next-line no-bitwise
+  if (type.flags & ts.TypeFlags.TypeParameter) return true;
+  return type.isUnionOrIntersection() && type.types.some(hasTypeParameter);
+}
+
+/**
+ * `type` del checker cuando el del parser no es el declarado (#1306, #1351):
+ * truncado, prop que también declara `node_modules` (el parser muestra la
+ * intersección como unión) o parámetro de tipo (lo cambia por su restricción).
+ */
+function declaredType(prop, symbol, propType, checker) {
+  const files = (symbol.declarations ?? []).map((d) => d.getSourceFile().fileName);
+  const mixed = files.some(inNodeModules) && files.some((f) => !inNodeModules(f));
+  if (!TRUNCATED.test(prop.type?.name ?? '') && !mixed && !hasTypeParameter(propType)) return prop;
+  const name = checker.typeToString(propType, undefined, ts.TypeFormatFlags.NoTruncation)
+    .replace(/import\("[^"]*"\)\./g, '');
+  return { ...prop, type: { name } };
+}
+
 /**
  * Resuelve los alias del proyecto que usan las props de un componente:
  * expande los de miembros literales en `type` y define el resto en `types`,
@@ -416,11 +440,13 @@ function resolveProjectTypes(fn, props, checker) {
 
   const pending = new Set();
   const all = new Set();
-  const resolvedProps = Object.fromEntries(Object.entries(props).map(([name, prop]) => {
+  const resolvedProps = Object.fromEntries(Object.entries(props).map(([name, original]) => {
     const symbol = propsType.getProperty(name);
-    if (!symbol) return [name, prop];
+    if (!symbol) return [name, original];
+    const propType = checker.getTypeOfSymbolAtLocation(symbol, fn);
+    const prop = declaredType(original, symbol, propType, checker);
     const found = new Set();
-    collectProjectTypes(checker.getTypeOfSymbolAtLocation(symbol, fn), checker, found);
+    collectProjectTypes(propType, checker, found);
     const replacements = [];
     found.forEach((alias) => {
       all.add(alias);
@@ -467,6 +493,30 @@ function resolveProjectTypes(fn, props, checker) {
   ]));
   const projectTypeNames = [...new Set([...all].map((a) => a.name))];
   return { props: resolvedProps, types, projectTypeNames };
+}
+
+/**
+ * Ajusta `required` a la opcionalidad de cada prop en el tipo de las props
+ * del componente, que es lo que comprueba `tsc` (#1341). El parser se aparta
+ * de ella en dos casos:
+ *   - una prop obligatoria con default en el código (`options = []`) sale
+ *     opcional;
+ *   - una prop propia que comparte nombre con una de un tipo base
+ *     (`type` de `InputHTMLAttributes`) toma la declaración del tipo base, que
+ *     el parser guarda en caché por archivo y nombre.
+ * En una intersección el checker marca la propiedad como opcional solo si lo
+ * es en todos los miembros, igual que en los `.d.ts`.
+ */
+function withDeclaredRequired(fn, props, checker) {
+  const propsType = fn.parameters[0] && checker.getTypeAtLocation(fn.parameters[0]);
+  if (!propsType) return props;
+  return Object.fromEntries(Object.entries(props).map(([name, prop]) => {
+    const symbol = propsType.getProperty(name);
+    if (!symbol) return [name, prop];
+    // eslint-disable-next-line no-bitwise
+    const required = (symbol.flags & ts.SymbolFlags.Optional) === 0;
+    return [name, required === prop.required ? prop : { ...prop, required }];
+  }));
 }
 
 /**
@@ -538,7 +588,7 @@ export function parseComponentFile(filePath) {
 
     const forwardedProps = fn ? forwardedPropsOf(fn, checker) : null;
     const resolved = fn
-      ? resolveProjectTypes(fn, props, checker)
+      ? resolveProjectTypes(fn, withDeclaredRequired(fn, props, checker), checker)
       : { props, types: {}, projectTypeNames: [] };
     const { expression, rootExpression, ...rest } = doc;
     return {

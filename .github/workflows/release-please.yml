@@ -1,34 +1,143 @@
+# El nombre del archivo se mantiene: el trusted publisher de npm (OIDC) está
+# configurado para este workflow. Renombrarlo rompe la publicación.
 name: Release
 
 on:
   push:
     branches:
       - master
+  release:
+    types: [published]
 
 permissions:
-  id-token: write
-  contents: write
-  packages: write
-  pull-requests: write
+  contents: read
 
 jobs:
-  release-please:
-    name: Version and Release
+  draft:
+    name: Draft release
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-draft
+      # Sin cancelar: cortar un run entre la edición y la relectura saltaría la restauración.
+      cancel-in-progress: false
     steps:
-      - uses: googleapis/release-please-action@v4
-        id: release
-        with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-          release-type: node
-          target-branch: master
-          config-file: release-please-config.json
-
       - uses: actions/checkout@v4
-        if: ${{ steps.release.outputs.release_created }}
+
+      - name: Get package version
+        id: version
+        run: echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Check existing release
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          # Un run viejo o re-ejecutado conserva su GITHUB_SHA: no debe retroceder el draft.
+          TIP=$(gh api "repos/$GH_REPO/git/ref/${GITHUB_REF#refs/}" --jq .object.sha)
+          if [ "$TIP" != "$GITHUB_SHA" ]; then
+            echo "$GITHUB_SHA ya no es la punta de master ($TIP): el draft lo maneja el run de ese push."
+            exit 0
+          fi
+          read -r IS_DRAFT ID TARGET <<< "$(gh release view "$TAG" --json isDraft,databaseId,targetCommitish \
+            --jq '"\(.isDraft) \(.databaseId) \(.targetCommitish)"' 2>/dev/null || true)"
+          if [ "$IS_DRAFT" = "false" ]; then
+            echo "$TAG ya está publicado: no se toca."
+          elif [ "$TARGET" = "$GITHUB_SHA" ]; then
+            echo "El draft $TAG ya apunta a $GITHUB_SHA."
+          else
+            echo "write=true" >> "$GITHUB_OUTPUT"
+            echo "id=$ID" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Find previous stable version
+        id: prev
+        if: steps.existing.outputs.write == 'true'
+        # Solo alimenta el comando de diff del CSS: si falla, el draft queda sin él.
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Versión estable inmediatamente menor por semver entre las publicadas en npm (en un backport no es el latest).
+          PREV=$({ npm view @dynamic-framework/ui-react versions --json | jq -r '.[] | select(test("-") | not)'; echo "$VERSION"; } \
+            | sort -uV | grep -x -B1 "$VERSION" | head -n -1)
+          echo "version=$PREV" >> "$GITHUB_OUTPUT"
+
+      - name: Create or refresh draft release
+        if: steps.existing.outputs.write == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PREV: ${{ steps.prev.outputs.version }}
+          ID: ${{ steps.existing.outputs.id }}
+        run: |
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          gh api "repos/$GH_REPO/releases/generate-notes" \
+            -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body > "$NOTES"
+          if [ -n "$PREV" ]; then
+            cat >> "$NOTES" <<EOF
+
+          ### CSS changes
+
+          To see what changed in the compiled CSS since v$PREV, run:
+
+          \`\`\`bash
+          npm diff --diff=@dynamic-framework/ui-react@$PREV --diff=@dynamic-framework/ui-react@$VERSION dist/css/dynamic-ui.css
+          \`\`\`
+          EOF
+          else
+            echo "::warning::No hay versión estable anterior a $VERSION; no se agrega el comando de diff."
+          fi
+
+          if [ -z "$ID" ]; then
+            # --target: la rama por defecto es develop; el tag tiene que quedar en master.
+            gh release create "$TAG" --draft --title "$TAG" --target "$GITHUB_SHA" --notes-file "$NOTES"
+            exit 0
+          fi
+
+          # Draft de un push anterior. La API no tiene escritura condicional: se edita,
+          # se relee y, si alguien lo publicó en el intervalo, el tag decide qué notas quedan.
+          RELEASE="repos/$GH_REPO/releases/$ID"
+          gh api "$RELEASE" > "$RUNNER_TEMP/previous.json"
+          if [ "$(jq -r .draft "$RUNNER_TEMP/previous.json")" != "true" ]; then
+            echo "$TAG se publicó antes de regenerarlo: no se toca."
+            exit 0
+          fi
+          jq -n --rawfile body "$NOTES" --arg target "$GITHUB_SHA" '{body: $body, target_commitish: $target}' \
+            | gh api -X PATCH "$RELEASE" --input - --silent
+          if [ "$(gh api "$RELEASE" --jq .draft)" = "true" ]; then
+            exit 0
+          fi
+          PREVIOUS_TARGET=$(jq -r .target_commitish "$RUNNER_TEMP/previous.json")
+          TAG_SHA=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha 2>/dev/null || true)
+          if [ "$TAG_SHA" = "$GITHUB_SHA" ]; then
+            echo "$TAG se publicó sobre $GITHUB_SHA con las notas regeneradas."
+          elif [ "$TAG_SHA" = "$PREVIOUS_TARGET" ]; then
+            jq '{body, target_commitish}' "$RUNNER_TEMP/previous.json" | gh api -X PATCH "$RELEASE" --input - --silent
+            echo "::error::$TAG se publicó sobre $PREVIOUS_TARGET mientras se regeneraba: se restauraron sus notas. $GITHUB_SHA no quedó en la release."
+            exit 1
+          else
+            echo "::error::$TAG se publicó mientras se regeneraba y su tag apunta a ${TAG_SHA:-un commit desconocido}: revisa sus notas a mano."
+            exit 1
+          fi
+
+  publish:
+    name: Publish to npm
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Setup Node.js
-        if: ${{ steps.release.outputs.release_created }}
         uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
@@ -36,15 +145,23 @@ jobs:
           scope: '@dynamic-framework'
 
       - name: Update npm
-        if: ${{ steps.release.outputs.release_created }}
+        # OIDC requiere npm >= 11.5.1.
         run: npm install -g npm@11.5.1
 
+      - name: Check release tag matches package version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(jq -r .version package.json)
+          if [ "${TAG#v}" != "$VERSION" ]; then
+            echo "::error::El tag $TAG no coincide con package.json ($VERSION)."
+            exit 1
+          fi
+
       - name: Install dependencies
-        if: ${{ steps.release.outputs.release_created }}
         run: npm ci
 
       - name: Ensure Rollup binary
-        if: ${{ steps.release.outputs.release_created }}
         run: |
           if [ ! -d "node_modules/@rollup/rollup-linux-x64-gnu" ]; then
             echo "Installing missing Rollup Linux binary..."
@@ -52,11 +169,8 @@ jobs:
           fi
 
       - name: Build packages
-        if: ${{ steps.release.outputs.release_created }}
         run: npm run build
 
-      - name: Publish to NPM
-        if: ${{ steps.release.outputs.release_created }}
+      - name: Publish to npm
+        # Sin NODE_AUTH_TOKEN: autentica por OIDC (trusted publisher).
         run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
