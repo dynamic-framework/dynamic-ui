@@ -23,10 +23,12 @@ the release publishes the package to npm, the CDN and Storybook.
    `npm diff` command for the compiled CSS. A new push to `master` before
    publishing regenerates the notes and target of the same draft on the new
    commit (manual edits to the notes are lost). A version already published is
-   left as is. If someone publishes the draft while it is being regenerated,
-   the job checks the commit the tag landed on: on the new commit it keeps the
-   regenerated notes; on the previous one it restores the notes and target the
-   draft had and fails; on any other commit it fails without touching them.
+   left as is, and so is the draft when the run's commit is no longer the tip
+   of `master` (an older run, or a re-run of one). If someone publishes the
+   draft while it is being regenerated, the job checks the commit the tag
+   landed on: on the new commit it keeps the regenerated notes; on the previous
+   one it restores the notes and target the draft had and fails; on any other
+   commit it fails without touching them.
 4. **Publish.** Review and edit the notes, then publish the draft. That runs:
    - `Publish to npm` (same workflow), with OIDC and provenance;
    - `cdn.yml`, which publishes `dist/`, `api.json` and the manifests;

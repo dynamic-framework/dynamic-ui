@@ -34,8 +34,15 @@ jobs:
         id: existing
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: v${{ steps.version.outputs.version }}
         run: |
+          # Un run viejo o re-ejecutado conserva su GITHUB_SHA: no debe retroceder el draft.
+          TIP=$(gh api "repos/$GH_REPO/git/ref/${GITHUB_REF#refs/}" --jq .object.sha)
+          if [ "$TIP" != "$GITHUB_SHA" ]; then
+            echo "$GITHUB_SHA ya no es la punta de master ($TIP): el draft lo maneja el run de ese push."
+            exit 0
+          fi
           read -r IS_DRAFT ID TARGET <<< "$(gh release view "$TAG" --json isDraft,databaseId,targetCommitish \
             --jq '"\(.isDraft) \(.databaseId) \(.targetCommitish)"' 2>/dev/null || true)"
           if [ "$IS_DRAFT" = "false" ]; then
