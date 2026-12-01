@@ -7,7 +7,8 @@ async function configureI8n(resources, _a = {}) {
     return i18n
         .use(initReactI18next)
         .init(Object.assign({ resources,
-        lng, initImmediate: true, fallbackLng, interpolation: {
+        lng,
+        fallbackLng, interpolation: {
             escapeValue: false,
             prefix: '{',
             suffix: '}',

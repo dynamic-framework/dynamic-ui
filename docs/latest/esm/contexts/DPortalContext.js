@@ -1,5 +1,5 @@
 import { jsxs, jsx } from 'react/jsx-runtime';
-import { createContext, useSyncExternalStore, useCallback, useMemo, useEffect, useContext } from 'react';
+import { createContext, useRef, useSyncExternalStore, useCallback, useMemo, useEffect, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import useDisableBodyScrollEffect from '../hooks/useDisableBodyScrollEffect.js';
 import usePortal from '../hooks/usePortal.js';
@@ -11,6 +11,15 @@ const DPortalContext = createContext(undefined);
 function DPortalContextProvider({ portalName, children, availablePortals, }) {
     const { created } = usePortal(portalName);
     const [stack, { push, pop }] = useStackState([]);
+    /**
+     * Who had the focus when each portal was opened, one entry per stack level.
+     *
+     * It is a ref and not state because nothing renders from it: it only has to
+     * survive between opening and closing. Stacked portals each restore their
+     * own trigger, so closing them in order walks the focus back out the same
+     * way it came in.
+     */
+    const triggers = useRef([]);
     useDisableBodyScrollEffect(Boolean(stack.length));
     // The animated stack (framer-motion) is registered by the overlay components
     // when they are imported; until then the static renderer is used.
@@ -32,14 +41,28 @@ function DPortalContextProvider({ portalName, children, availablePortals, }) {
             throw new Error(`No component registered for portal "${String(name)}". `
                 + `Ensure "${String(name)}" has an entry in the availablePortals map on DContextProvider.`);
         }
+        // The element that opened the portal, kept so that closing can give the
+        // focus back to it. Without this the blur below left the focus on
+        // `<body>`, and whoever was navigating with a keyboard or a screen
+        // reader came back to the top of the page.
+        triggers.current.push(document.activeElement);
         // K is a specific member of keyof T & string so the object satisfies
         // InternalStackItem<T>, but TS can't verify generic-over-union assignability.
         push({ name, Component, payload });
         (_a = document.activeElement) === null || _a === void 0 ? void 0 : _a.blur();
     }, [availablePortals, push]);
     const closePortal = useCallback(() => {
-        // pop() is safe on empty stacks, so close remains idempotent.
+        // pop() is safe on empty stacks, so close remains idempotent. The
+        // trigger stack is popped alongside it and stays in step: both are empty
+        // at the same time, so an extra close is a no-op here too.
+        const trigger = triggers.current.pop();
         pop();
+        // Only if it is still in the document: the portal may have been opened
+        // from something that is no longer there, and focusing a detached
+        // element silently moves the focus to `<body>`.
+        if (trigger === null || trigger === void 0 ? void 0 : trigger.isConnected) {
+            trigger.focus();
+        }
     }, [pop]);
     const publicStack = useMemo(() => stack.map(({ name, payload }) => ({ name, payload })), [stack]);
     const value = useMemo(() => ({

@@ -41,8 +41,12 @@ const defaultTransition = {
 // Los portales que se renderizan con DContextProvider solo animan su salida
 // cuando este módulo forma parte del bundle.
 registerPortalStack(DPortalStack);
-function DOffcanvas({ name, className, style, staticBackdrop, scrollable, openFrom = 'end', width, height, transition, children, dataAttributes, ariaLabel, }) {
+function DOffcanvas({ name, className, style, staticBackdrop, scrollable, openFrom = 'end', width, height, transition, children, dataAttributes, ariaLabel, ariaLabelledby, }) {
     const labelId = `${name}Label`;
+    // Con el nombre ya declarado, el header no debe adjudicarse `${name}Label`:
+    // si el título vive fuera y usa ese mismo id, habría dos elementos con él y
+    // el navegador resolvería con el del header, que puede estar vacío.
+    const headerOwnsLabel = !ariaLabel && !ariaLabelledby;
     // Foco inicial: el contenedor recibe el foco al montar, salvo que ya esté
     // dentro (un hijo con autoFocus).
     const dialogRef = useRef(null);
@@ -52,6 +56,7 @@ function DOffcanvas({ name, className, style, staticBackdrop, scrollable, openFr
             dialog.focus();
         }
     }, []);
+    const labelledBy = ariaLabel ? undefined : (ariaLabelledby || labelId);
     // Con el foco en el contenedor, Shift+Tab iría a lo que hay antes del
     // diálogo: el bucle de Tab de DPortalContext solo actúa desde el primer y el
     // último enfocable. Tab desde el contenedor ya va al primero. Sin
@@ -100,13 +105,13 @@ function DOffcanvas({ name, className, style, staticBackdrop, scrollable, openFr
     }, [responsivePropValue, height]);
     return (jsx(motion.div, Object.assign({ ref: dialogRef, className: classNames('offcanvas portal show', {
             [`offcanvas-${resolvedOpenFrom}`]: resolvedOpenFrom,
-        }, className), style: Object.assign(Object.assign(Object.assign(Object.assign({}, style), { transition: 'none' }), (resolvedWidth && { [`--${PREFIX_BS}offcanvas-width`]: resolvedWidth })), (resolvedHeight && { [`--${PREFIX_BS}offcanvas-height`]: resolvedHeight })), id: name, tabIndex: -1, onKeyDown: handleKeyDown, role: "dialog", "aria-modal": "true", "aria-label": ariaLabel, "aria-labelledby": ariaLabel ? undefined : labelId, "aria-hidden": "false", custom: resolvedOpenFrom, variants: variants, initial: "hidden", animate: "visible", exit: "hidden", transition: Object.assign(Object.assign({}, (transition !== null && transition !== void 0 ? transition : defaultTransition)), { delay: 0.15 }) }, staticBackdrop && ({
+        }, className), style: Object.assign(Object.assign(Object.assign(Object.assign({}, style), { transition: 'none' }), (resolvedWidth && { [`--${PREFIX_BS}offcanvas-width`]: resolvedWidth })), (resolvedHeight && { [`--${PREFIX_BS}offcanvas-height`]: resolvedHeight })), id: name, tabIndex: -1, onKeyDown: handleKeyDown, role: "dialog", "aria-modal": "true", "aria-label": ariaLabel, "aria-labelledby": labelledBy, "aria-hidden": "false", custom: resolvedOpenFrom, variants: variants, initial: "hidden", animate: "visible", exit: "hidden", transition: Object.assign(Object.assign({}, (transition !== null && transition !== void 0 ? transition : defaultTransition)), { delay: 0.15 }) }, staticBackdrop && ({
         [`data-${PREFIX_BS}backdrop`]: 'static',
         [`data-${PREFIX_BS}keyboard`]: 'false',
     }), scrollable && ({
         [`data-${PREFIX_BS}scroll`]: 'true',
         [`data-${PREFIX_BS}keyboard`]: 'false',
-    }), dataAttributes, { children: jsx(DOffcanvasLabelContext.Provider, { value: labelId, children: children }) })));
+    }), dataAttributes, { children: jsx(DOffcanvasLabelContext.Provider, { value: headerOwnsLabel ? labelId : undefined, children: children }) })));
 }
 var DOffcanvas$1 = Object.assign(DOffcanvas, {
     Header: DOffcanvasHeader,

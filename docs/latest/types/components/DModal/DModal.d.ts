@@ -18,8 +18,15 @@ type Props = BaseProps & PropsWithChildren<{
      * the dialog uses `aria-label` instead of `aria-labelledby`.
      */
     ariaLabel?: string;
+    /**
+     * Id of the element that names the dialog, for a title that does not live
+     * inside `DModal.Header` — hidden in the body, for instance. Without it the
+     * dialog looks for `${name}Label` in the header, which only works for a
+     * title rendered there. `ariaLabel` takes precedence over this.
+     */
+    ariaLabelledby?: string;
 }>;
-declare function DModal({ name, className, style, staticBackdrop, scrollable, centered, fullScreen, fullScreenFrom, size, transition, children, dataAttributes, ariaLabel, }: Props): import("react").JSX.Element;
+declare function DModal({ name, className, style, staticBackdrop, scrollable, centered, fullScreen, fullScreenFrom, size, transition, children, dataAttributes, ariaLabel, ariaLabelledby, }: Props): import("react").JSX.Element;
 declare const _default: typeof DModal & {
     Header: typeof DModalHeader;
     Body: typeof DModalBody;

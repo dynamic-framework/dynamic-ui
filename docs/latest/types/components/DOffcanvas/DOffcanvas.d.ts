@@ -23,12 +23,19 @@ type Props = BaseProps & PropsWithChildren<{
     height?: string | ResponsiveProp;
     transition?: Transition;
     /**
-     * Accessible name for the dialog when it has no visible title. When set,
+     * Accessible name for the dialog when it has no title at all. When set,
      * the dialog uses `aria-label` instead of `aria-labelledby`.
      */
     ariaLabel?: string;
+    /**
+     * Id of the element that names the dialog, for a title that does not live
+     * inside `DOffcanvas.Header` — hidden in the body, for instance. Without it
+     * the dialog looks for `${name}Label` in the header, which only works for a
+     * title rendered there. `ariaLabel` takes precedence over this.
+     */
+    ariaLabelledby?: string;
 }>;
-declare function DOffcanvas({ name, className, style, staticBackdrop, scrollable, openFrom, width, height, transition, children, dataAttributes, ariaLabel, }: Props): import("react").JSX.Element;
+declare function DOffcanvas({ name, className, style, staticBackdrop, scrollable, openFrom, width, height, transition, children, dataAttributes, ariaLabel, ariaLabelledby, }: Props): import("react").JSX.Element;
 declare const _default: typeof DOffcanvas & {
     Header: typeof DOffcanvasHeader;
     Body: typeof DOffcanvasBody;

@@ -1,9 +1,9 @@
 {
   "$schema": "https://cdn.dynamicframework.dev/assets/schema/v1.json",
   "schemaVersion": "1.2.0",
-  "packageVersion": "2.12.1",
+  "packageVersion": "2.13.0",
   "repository": "https://github.com/dynamic-framework/dynamic-ui",
-  "generatedAt": "2026-10-26T19:48:30.899Z",
+  "generatedAt": "2026-12-01T00:05:19.532Z",
   "components": {
     "DAlert": {
       "description": "",
@@ -820,7 +820,7 @@
           "description": "Defines a string value that labels the current element.\n@see aria-labelledby."
         },
         "onClick": {
-          "type": "MouseEventHandler<HTMLButtonElement> | ((event: MouseEvent<HTMLButtonElement | HTMLAnchorElement, MouseEvent>) => void) | undefined",
+          "type": "(MouseEventHandler<HTMLButtonElement> & ((event: MouseEvent<HTMLButtonElement | HTMLAnchorElement, MouseEvent>) => void)) | undefined",
           "required": false,
           "defaultValue": null,
           "description": ""
@@ -1256,13 +1256,13 @@
           "description": ""
         },
         "iconArrowLeft": {
-          "type": "(BaseProps & { icon: IconValue; color?: string | undefined; size?: string | Partial<Record<\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\", string>> | undefined; ... 7 more ...; ariaLabel?: string | undefined; }) | undefined",
+          "type": "(BaseProps & { icon: IconValue; color?: string | undefined; size?: string | Partial<Record<\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\", string>> | undefined; useListenerSize?: boolean | undefined; hasCircle?: boolean | undefined; materialStyle?: boolean | undefined; familyClass?: string | undefined; familyPrefix?: string | undefined; strokeWidth?: number | undefined; ariaHidden?: boolean | undefined; ariaLabel?: string | undefined; }) | undefined",
           "required": false,
           "defaultValue": null,
           "description": "DIcon props used to render the \"previous\" arrow icon."
         },
         "iconArrowRight": {
-          "type": "(BaseProps & { icon: IconValue; color?: string | undefined; size?: string | Partial<Record<\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\", string>> | undefined; ... 7 more ...; ariaLabel?: string | undefined; }) | undefined",
+          "type": "(BaseProps & { icon: IconValue; color?: string | undefined; size?: string | Partial<Record<\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\", string>> | undefined; useListenerSize?: boolean | undefined; hasCircle?: boolean | undefined; materialStyle?: boolean | undefined; familyClass?: string | undefined; familyPrefix?: string | undefined; strokeWidth?: number | undefined; ariaHidden?: boolean | undefined; ariaLabel?: string | undefined; }) | undefined",
           "required": false,
           "defaultValue": null,
           "description": "DIcon props used to render the \"next\" arrow icon."
@@ -1517,6 +1517,18 @@
         }
       }
     },
+    "DConfirmModalContainer": {
+      "description": "Container that renders confirm modals into the specified portal node.\n\nMust be explicitly mounted by the user (typically as a sibling of app content\nwithin `DContextProvider`). The container floats above the portal stack and\nintercepts Escape key events to close the top confirm modal without affecting\nunderlying modals or overlays.",
+      "sourcePath": "src/components/DConfirmModal/DConfirmModalContainer.tsx",
+      "props": {
+        "nodeId": {
+          "type": "string",
+          "required": true,
+          "defaultValue": null,
+          "description": "ID of the DOM element (portal node) to render the confirm modal into."
+        }
+      }
+    },
     "DCreditCard": {
       "description": "",
       "sourcePath": "src/components/DCreditCard/DCreditCard.tsx",
@@ -1604,6 +1616,84 @@
         "DataAttributes": {
           "description": "",
           "type": "{ [x: `data-${string}`]: string | number | boolean | null | undefined; }"
+        }
+      }
+    },
+    "EmptyState": {
+      "description": "",
+      "sourcePath": "src/components/DDataStateWrapper/components/EmptyState.tsx",
+      "props": {
+        "message": {
+          "type": "string | undefined",
+          "required": false,
+          "defaultValue": null,
+          "description": ""
+        },
+        "icon": {
+          "type": "string | undefined",
+          "required": false,
+          "defaultValue": "FileText",
+          "description": ""
+        },
+        "actionText": {
+          "type": "string | undefined",
+          "required": false,
+          "defaultValue": null,
+          "description": ""
+        },
+        "onAction": {
+          "type": "(() => void) | undefined",
+          "required": false,
+          "defaultValue": null,
+          "description": ""
+        }
+      }
+    },
+    "ErrorState": {
+      "description": "",
+      "sourcePath": "src/components/DDataStateWrapper/components/ErrorState.tsx",
+      "props": {
+        "message": {
+          "type": "string | undefined",
+          "required": false,
+          "defaultValue": null,
+          "description": ""
+        },
+        "onRetry": {
+          "type": "(() => void) | undefined",
+          "required": false,
+          "defaultValue": null,
+          "description": ""
+        },
+        "retryMessage": {
+          "type": "string | undefined",
+          "required": false,
+          "defaultValue": "Retry",
+          "description": ""
+        },
+        "color": {
+          "type": "undefined | \"danger\" | \"warning\"",
+          "required": false,
+          "defaultValue": "danger",
+          "description": ""
+        }
+      }
+    },
+    "LoadingState": {
+      "description": "",
+      "sourcePath": "src/components/DDataStateWrapper/components/LoadingState.tsx",
+      "props": {
+        "ariaLabel": {
+          "type": "string | undefined",
+          "required": false,
+          "defaultValue": "Loading...",
+          "description": ""
+        },
+        "className": {
+          "type": "string | undefined",
+          "required": false,
+          "defaultValue": null,
+          "description": ""
         }
       }
     },
@@ -1740,7 +1830,7 @@
           "description": ""
         },
         "onChange": {
-          "type": "((date: Date | null, event?: MouseEvent<HTMLElement, MouseEvent> | KeyboardEvent<HTMLElement> | undefined) => void) | ((date: [...], event?: MouseEvent<...> | ... 1 more ... | undefined) => void) | ((date: Date[] | null, event?: MouseEvent<...> | ... 1 more ... | undefined) => void) | undefined",
+          "type": "((date: Date | null, event?: MouseEvent<HTMLElement, MouseEvent> | KeyboardEvent<HTMLElement> | undefined) => void) | ((date: [Date | null, Date | null], event?: MouseEvent<HTMLElement, MouseEvent> | KeyboardEvent<HTMLElement> | undefined) => void) | ((date: Date[] | null, event?: MouseEvent<HTMLElement, MouseEvent> | KeyboardEvent<HTMLElement> | undefined) => void) | undefined",
           "required": false,
           "defaultValue": null,
           "description": ""
@@ -3027,19 +3117,19 @@
           "description": ""
         },
         "type": {
-          "type": "\"number\" | \"button\" | \"search\" | \"time\" | \"image\" | \"text\" | \"hidden\" | \"color\" | \"checkbox\" | \"date\" | \"datetime-local\" | \"email\" | \"file\" | \"month\" | \"password\" | \"radio\" | \"range\" | ... 6 more ... | undefined",
-          "required": false,
+          "type": "\"checkbox\" | \"radio\"",
+          "required": true,
           "defaultValue": null,
           "description": ""
         },
         "value": {
-          "type": "string | number | readonly string[] | undefined",
+          "type": "string | (readonly string[] & string) | undefined",
           "required": false,
           "defaultValue": null,
           "description": ""
         },
         "onChange": {
-          "type": "ChangeEventHandler<HTMLInputElement, HTMLInputElement> | ((event: ChangeEvent<HTMLInputElement, Element>) => void) | undefined",
+          "type": "(ChangeEventHandler<HTMLInputElement, HTMLInputElement> & ((event: ChangeEvent<HTMLInputElement, Element>) => void)) | undefined",
           "required": false,
           "defaultValue": null,
           "description": ""
@@ -3841,7 +3931,7 @@
           "description": ""
         },
         "component": {
-          "type": "ForwardRefExoticComponent<Omit<Omit<Omit<DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>, \"ref\">, \"value\" | \"onChange\">, \"label\" | ... 16 more ... | \"onIconEndClick\"> & ... 5 more ... & RefAttributes<...>> | undefined",
+          "type": "ForwardRefExoticComponent<Omit<Omit<Omit<DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>, \"ref\">, \"value\" | \"onChange\">, \"label\" | \"size\" | \"value\" | \"onChange\" | keyof BaseProps | keyof FamilyIconProps | keyof StartIconProps | keyof EndIconProps | \"loading\" | \"hint\" | \"invalid\" | \"valid\" | \"floatingLabel\" | \"inputStart\" | \"inputEnd\" | \"readonly\" | \"onIconStartClick\" | \"onIconEndClick\"> & BaseProps & FamilyIconProps & StartIconProps & EndIconProps & { value?: string | undefined; label?: ReactNode; loading?: boolean | undefined; hint?: string | undefined; size?: \"sm\" | \"lg\" | undefined; invalid?: boolean | undefined; valid?: boolean | undefined; floatingLabel?: boolean | undefined; inputStart?: ReactNode; inputEnd?: ReactNode; readonly?: boolean | undefined; onChange?: ((value: string) => void) | undefined; onIconStartClick?: ((value?: string | undefined) => void) | undefined; onIconEndClick?: ((value?: string | undefined) => void) | undefined; } & RefAttributes<HTMLInputElement>> | undefined",
           "required": false,
           "defaultValue": null,
           "description": ""
@@ -5096,7 +5186,7 @@
         },
         "options": {
           "type": "T[]",
-          "required": false,
+          "required": true,
           "defaultValue": "[]",
           "description": ""
         },
@@ -5738,6 +5828,12 @@
           "defaultValue": null,
           "description": "Accessible name for the dialog when it has no visible title. When set,\nthe dialog uses `aria-label` instead of `aria-labelledby`."
         },
+        "ariaLabelledby": {
+          "type": "string | undefined",
+          "required": false,
+          "defaultValue": null,
+          "description": "Id of the element that names the dialog, for a title that does not live\ninside `DModal.Header` — hidden in the body, for instance. Without it the\ndialog looks for `${name}Label` in the header, which only works for a\ntitle rendered there. `ariaLabel` takes precedence over this."
+        },
         "children": {
           "type": "ReactNode",
           "required": false,
@@ -5982,7 +6078,13 @@
           "type": "string | undefined",
           "required": false,
           "defaultValue": null,
-          "description": "Accessible name for the dialog when it has no visible title. When set,\nthe dialog uses `aria-label` instead of `aria-labelledby`."
+          "description": "Accessible name for the dialog when it has no title at all. When set,\nthe dialog uses `aria-label` instead of `aria-labelledby`."
+        },
+        "ariaLabelledby": {
+          "type": "string | undefined",
+          "required": false,
+          "defaultValue": null,
+          "description": "Id of the element that names the dialog, for a title that does not live\ninside `DOffcanvas.Header` — hidden in the body, for instance. Without it\nthe dialog looks for `${name}Label` in the header, which only works for a\ntitle rendered there. `ariaLabel` takes precedence over this."
         },
         "children": {
           "type": "ReactNode",
@@ -6165,10 +6267,10 @@
       "sourcePath": "src/components/DOtp/DOtp.tsx",
       "props": {
         "action": {
-          "type": "() => void | Promise<void>",
+          "type": "(otp: string) => void | Promise<void>",
           "required": true,
           "defaultValue": null,
-          "description": ""
+          "description": "Called with the entered OTP when the user submits a code of the expected\nlength. Use the received value to verify it."
         },
         "isLoading": {
           "type": "boolean | undefined",
@@ -6195,9 +6297,9 @@
           "description": ""
         },
         "texts": {
-          "type": "{ submit?: string | undefined; resend?: string | undefined; title?: string | undefined; contact?: ReactNode; resendText?: string | undefined; invalidCode?: string | undefined; } | undefined",
+          "type": "{ submit?: string | undefined; title?: string | undefined; contact?: ReactNode; resendText?: string | undefined; invalidCode?: string | undefined; } | undefined",
           "required": false,
-          "defaultValue": "{\n  resend: 'Resend',\n  resendText: 'Resend',\n  submit: 'Authorize and continue',\n  title: 'We will send you a 6-digit code to your associated phone number so you can continue with your request.',\n  invalidCode: 'Invalid code, please try again.',\n  contact: (\n    <>\n      <span>Problems with your digital token? Contact us</span>\n      {' '}\n      <a\n        href=\"https://www.modyo.com\"\n        className=\"link-primary text-nowrap\"\n        target=\"_blank\"\n        rel=\"noreferrer\"\n      >\n        Contact us\n      </a>\n    </>\n  ),\n}",
+          "defaultValue": null,
           "description": ""
         }
       }
@@ -6877,7 +6979,7 @@
           "description": ""
         },
         "multi": {
-          "type": "boolean | undefined",
+          "type": "IsMulti | undefined",
           "required": false,
           "defaultValue": null,
           "description": ""
@@ -8122,7 +8224,7 @@
           "description": ""
         },
         "icon": {
-          "type": "string | false | Partial<BaseProps & { icon: IconValue; color?: string | undefined; size?: string | Partial<Record<\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\", string>> | undefined; ... 7 more ...; ariaLabel?: string | undefined; }> | null | undefined",
+          "type": "string | false | Partial<BaseProps & { icon: IconValue; color?: string | undefined; size?: string | Partial<Record<\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xxl\", string>> | undefined; useListenerSize?: boolean | undefined; hasCircle?: boolean | undefined; materialStyle?: boolean | undefined; familyClass?: string | undefined; familyPrefix?: string | undefined; strokeWidth?: number | undefined; ariaHidden?: boolean | undefined; ariaLabel?: string | undefined; }> | null | undefined",
           "required": false,
           "defaultValue": null,
           "description": ""
@@ -8411,59 +8513,59 @@
           }
         },
         "IconProps": {
-          "description": "Icon font configuration used by `DContextProvider` to resolve icon classes.",
+          "description": "Icon-font fallback used by `DIcon`. It only applies to icon names that are\nneither registered in `iconRegistry` nor exported by lucide-react: those\nrender as `<i class=\"{familyClass} {familyPrefix}{name}\">`. The default\nfamily is Bootstrap Icons (`\"bi\"` / `\"bi-\"`); Lucide icons do not use it.",
           "type": "object",
           "fields": {
             "familyClass": {
               "type": "string",
               "required": true,
-              "description": "CSS class that identifies the icon font family (e.g. `\"bi\"`)."
+              "description": "CSS class of the icon-font family for fallback icons (default `\"bi\"`)."
             },
             "familyPrefix": {
               "type": "string",
               "required": true,
-              "description": "CSS prefix for icon names within the family (e.g. `\"bi-\"`)."
+              "description": "Prefix prepended to the icon name to build its font class (default `\"bi-\"`)."
             },
             "materialStyle": {
               "type": "boolean",
               "required": true,
-              "description": "When `true`, icons are rendered in Material Design outlined style."
+              "description": "When `true`, string icons skip lucide-react and render as the text of the\nicon-font element (Material Symbols ligatures). Default `false`."
             }
           }
         },
         "IconMapProps": {
-          "description": "Map of semantic icon names to their icon-font class suffixes.\nUsed by Dynamic UI components to look up icons consistently.",
+          "description": "Icon names that Dynamic UI components use for their built-in icons (close,\nchevrons, alerts, inputs…). Each value is an icon name that `DIcon`\nresolves in order: `iconRegistry`, then a PascalCase lucide-react export,\nthen the icon-font fallback configured in `icon`. The defaults are\nlucide-react names (e.g. `\"X\"`, `\"ChevronDown\"`, `\"AlertTriangle\"`).",
           "type": "object",
           "fields": {
             "x": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the generic close/dismiss icon."
+              "description": "Generic close/dismiss icon (default `\"X\"`)."
             },
             "xLg": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the large close/dismiss icon."
+              "description": "Large close/dismiss icon (default `\"X\"`)."
             },
             "chevronDown": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the chevron-down icon."
+              "description": "Chevron-down icon (default `\"ChevronDown\"`)."
             },
             "chevronUp": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the chevron-up icon."
+              "description": "Chevron-up icon (default `\"ChevronUp\"`)."
             },
             "chevronLeft": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the chevron-left icon."
+              "description": "Chevron-left icon (default `\"ChevronLeft\"`)."
             },
             "chevronRight": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the chevron-right icon."
+              "description": "Chevron-right icon (default `\"ChevronRight\"`)."
             },
             "alert": {
               "type": "object",
@@ -8486,22 +8588,22 @@
                 }
               },
               "required": true,
-              "description": "Per-state alert icon map (one icon per `ComponentStateColor` value)."
+              "description": "Per-state alert icon names (one per `ComponentStateColor` value)."
             },
             "upload": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the upload/attach icon."
+              "description": "Upload/attach icon (default `\"Upload\"`)."
             },
             "calendar": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the calendar/date-picker icon."
+              "description": "Calendar/date-picker icon (default `\"Calendar\"`)."
             },
             "check": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the checkmark icon."
+              "description": "Checkmark icon (default `\"Check\"`)."
             },
             "input": {
               "type": "object",
@@ -8509,31 +8611,31 @@
                 "search": {
                   "type": "string",
                   "required": true,
-                  "description": "Search/magnifier icon."
+                  "description": "Search/magnifier icon (default `\"Search\"`)."
                 },
                 "show": {
                   "type": "string",
                   "required": true,
-                  "description": "Show password icon."
+                  "description": "Show password icon (default `\"Eye\"`)."
                 },
                 "hide": {
                   "type": "string",
                   "required": true,
-                  "description": "Hide password icon."
+                  "description": "Hide password icon (default `\"EyeOff\"`)."
                 },
                 "decrease": {
                   "type": "string",
                   "required": true,
-                  "description": "Numeric decrease icon."
+                  "description": "Numeric decrease icon (default `\"Minus\"`)."
                 },
                 "increase": {
                   "type": "string",
                   "required": true,
-                  "description": "Numeric increase icon."
+                  "description": "Numeric increase icon (default `\"Plus\"`)."
                 }
               },
               "required": true,
-              "description": "Icon class suffixes for text input adornments."
+              "description": "Icon names for text input adornments."
             }
           }
         },
@@ -9639,42 +9741,42 @@
         "language": {
           "description": "",
           "required": false,
-          "type": "string"
+          "type": "string | undefined"
         },
         "currency": {
           "description": "",
           "required": false,
-          "type": "CurrencyProps"
+          "type": "CurrencyProps | undefined"
         },
         "icon": {
           "description": "",
           "required": false,
-          "type": "IconProps"
+          "type": "IconProps | undefined"
         },
         "iconRegistry": {
           "description": "",
           "required": false,
-          "type": "Record<string, IconComponent>"
+          "type": "Record<string, IconComponent> | undefined"
         },
         "iconMap": {
           "description": "",
           "required": false,
-          "type": "IconMapProps"
+          "type": "IconMapProps | undefined"
         },
         "breakpoints": {
           "description": "@deprecated No effect since 2.11.0: breakpoints are read from the --bs-breakpoint-* custom properties",
           "required": false,
-          "type": "BreakpointProps"
+          "type": "BreakpointProps | undefined"
         },
         "portalName": {
           "description": "DOM element id used as the portal mount point.",
           "required": false,
-          "type": "string"
+          "type": "string | undefined"
         },
         "availablePortals": {
           "description": "Map of portal name to the component that renders it.",
           "required": false,
-          "type": "PortalAvailableList<T>"
+          "type": "PortalAvailableList<T> | undefined"
         },
         "children": {
           "description": "",
@@ -9710,59 +9812,59 @@
           }
         },
         "IconProps": {
-          "description": "Icon font configuration used by `DContextProvider` to resolve icon classes.",
+          "description": "Icon-font fallback used by `DIcon`. It only applies to icon names that are\nneither registered in `iconRegistry` nor exported by lucide-react: those\nrender as `<i class=\"{familyClass} {familyPrefix}{name}\">`. The default\nfamily is Bootstrap Icons (`\"bi\"` / `\"bi-\"`); Lucide icons do not use it.",
           "type": "object",
           "fields": {
             "familyClass": {
               "type": "string",
               "required": true,
-              "description": "CSS class that identifies the icon font family (e.g. `\"bi\"`)."
+              "description": "CSS class of the icon-font family for fallback icons (default `\"bi\"`)."
             },
             "familyPrefix": {
               "type": "string",
               "required": true,
-              "description": "CSS prefix for icon names within the family (e.g. `\"bi-\"`)."
+              "description": "Prefix prepended to the icon name to build its font class (default `\"bi-\"`)."
             },
             "materialStyle": {
               "type": "boolean",
               "required": true,
-              "description": "When `true`, icons are rendered in Material Design outlined style."
+              "description": "When `true`, string icons skip lucide-react and render as the text of the\nicon-font element (Material Symbols ligatures). Default `false`."
             }
           }
         },
         "IconMapProps": {
-          "description": "Map of semantic icon names to their icon-font class suffixes.\nUsed by Dynamic UI components to look up icons consistently.",
+          "description": "Icon names that Dynamic UI components use for their built-in icons (close,\nchevrons, alerts, inputs…). Each value is an icon name that `DIcon`\nresolves in order: `iconRegistry`, then a PascalCase lucide-react export,\nthen the icon-font fallback configured in `icon`. The defaults are\nlucide-react names (e.g. `\"X\"`, `\"ChevronDown\"`, `\"AlertTriangle\"`).",
           "type": "object",
           "fields": {
             "x": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the generic close/dismiss icon."
+              "description": "Generic close/dismiss icon (default `\"X\"`)."
             },
             "xLg": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the large close/dismiss icon."
+              "description": "Large close/dismiss icon (default `\"X\"`)."
             },
             "chevronDown": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the chevron-down icon."
+              "description": "Chevron-down icon (default `\"ChevronDown\"`)."
             },
             "chevronUp": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the chevron-up icon."
+              "description": "Chevron-up icon (default `\"ChevronUp\"`)."
             },
             "chevronLeft": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the chevron-left icon."
+              "description": "Chevron-left icon (default `\"ChevronLeft\"`)."
             },
             "chevronRight": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the chevron-right icon."
+              "description": "Chevron-right icon (default `\"ChevronRight\"`)."
             },
             "alert": {
               "type": "object",
@@ -9785,22 +9887,22 @@
                 }
               },
               "required": true,
-              "description": "Per-state alert icon map (one icon per `ComponentStateColor` value)."
+              "description": "Per-state alert icon names (one per `ComponentStateColor` value)."
             },
             "upload": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the upload/attach icon."
+              "description": "Upload/attach icon (default `\"Upload\"`)."
             },
             "calendar": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the calendar/date-picker icon."
+              "description": "Calendar/date-picker icon (default `\"Calendar\"`)."
             },
             "check": {
               "type": "string",
               "required": true,
-              "description": "Class suffix for the checkmark icon."
+              "description": "Checkmark icon (default `\"Check\"`)."
             },
             "input": {
               "type": "object",
@@ -9808,31 +9910,31 @@
                 "search": {
                   "type": "string",
                   "required": true,
-                  "description": "Search/magnifier icon."
+                  "description": "Search/magnifier icon (default `\"Search\"`)."
                 },
                 "show": {
                   "type": "string",
                   "required": true,
-                  "description": "Show password icon."
+                  "description": "Show password icon (default `\"Eye\"`)."
                 },
                 "hide": {
                   "type": "string",
                   "required": true,
-                  "description": "Hide password icon."
+                  "description": "Hide password icon (default `\"EyeOff\"`)."
                 },
                 "decrease": {
                   "type": "string",
                   "required": true,
-                  "description": "Numeric decrease icon."
+                  "description": "Numeric decrease icon (default `\"Minus\"`)."
                 },
                 "increase": {
                   "type": "string",
                   "required": true,
-                  "description": "Numeric increase icon."
+                  "description": "Numeric increase icon (default `\"Plus\"`)."
                 }
               },
               "required": true,
-              "description": "Icon class suffixes for text input adornments."
+              "description": "Icon names for text input adornments."
             }
           }
         },

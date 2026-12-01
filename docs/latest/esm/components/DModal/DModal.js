@@ -18,8 +18,12 @@ const defaultTransition = {
 // Los portales que se renderizan con DContextProvider solo animan su salida
 // cuando este módulo forma parte del bundle.
 registerPortalStack(DPortalStack);
-function DModal({ name, className, style, staticBackdrop, scrollable, centered, fullScreen, fullScreenFrom, size, transition, children, dataAttributes, ariaLabel, }) {
+function DModal({ name, className, style, staticBackdrop, scrollable, centered, fullScreen, fullScreenFrom, size, transition, children, dataAttributes, ariaLabel, ariaLabelledby, }) {
     const labelId = `${name}Label`;
+    // Con el nombre ya declarado, el header no debe adjudicarse `${name}Label`:
+    // si el título vive fuera y usa ese mismo id, habría dos elementos con él y
+    // el navegador resolvería con el del header, que puede estar vacío.
+    const headerOwnsLabel = !ariaLabel && !ariaLabelledby;
     // Foco inicial: el contenedor recibe el foco al montar, salvo que ya esté
     // dentro (un hijo con autoFocus).
     const dialogRef = useRef(null);
@@ -29,6 +33,7 @@ function DModal({ name, className, style, staticBackdrop, scrollable, centered, 
             dialog.focus();
         }
     }, []);
+    const labelledBy = ariaLabel ? undefined : (ariaLabelledby || labelId);
     // Con el foco en el contenedor, Shift+Tab iría a lo que hay antes del
     // diálogo: el bucle de Tab de DPortalContext solo actúa desde el primer y el
     // último enfocable. Tab desde el contenedor ya va al primero. Sin
@@ -58,10 +63,10 @@ function DModal({ name, className, style, staticBackdrop, scrollable, centered, 
         return '';
     }, [fullScreenFrom, fullScreen]);
     const generateModalDialogClasses = useMemo(() => (Object.assign({ 'modal-dialog': true, 'modal-dialog-centered': !!centered, 'modal-dialog-scrollable': !!scrollable, [fullScreenClass]: !!fullScreen }, size && { [`modal-${size}`]: true })), [fullScreenClass, centered, fullScreen, scrollable, size]);
-    return (jsx(motion.div, Object.assign({ ref: dialogRef, className: classNames('modal portal show', className), id: name, tabIndex: -1, onKeyDown: handleKeyDown, role: "dialog", "aria-modal": "true", "aria-label": ariaLabel, "aria-labelledby": ariaLabel ? undefined : labelId, "aria-hidden": "false", style: style, initial: { opacity: 0, scale: 0.95 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.95 }, transition: Object.assign(Object.assign({}, (transition !== null && transition !== void 0 ? transition : defaultTransition)), { delay: 0.15 }) }, staticBackdrop && ({
+    return (jsx(motion.div, Object.assign({ ref: dialogRef, className: classNames('modal portal show', className), id: name, tabIndex: -1, onKeyDown: handleKeyDown, role: "dialog", "aria-modal": "true", "aria-label": ariaLabel, "aria-labelledby": labelledBy, "aria-hidden": "false", style: style, initial: { opacity: 0, scale: 0.95 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.95 }, transition: Object.assign(Object.assign({}, (transition !== null && transition !== void 0 ? transition : defaultTransition)), { delay: 0.15 }) }, staticBackdrop && ({
         [`data-${PREFIX_BS}backdrop`]: 'static',
         [`data-${PREFIX_BS}keyboard`]: 'false',
-    }), dataAttributes, { children: jsx("div", { className: classNames(generateModalDialogClasses), children: jsx("div", { className: "modal-content", children: jsx(DModalLabelContext.Provider, { value: labelId, children: children }) }) }) })));
+    }), dataAttributes, { children: jsx("div", { className: classNames(generateModalDialogClasses), children: jsx("div", { className: "modal-content", children: jsx(DModalLabelContext.Provider, { value: headerOwnsLabel ? labelId : undefined, children: children }) }) }) })));
 }
 var DModal$1 = Object.assign(DModal, {
     Header: DModalHeader,
