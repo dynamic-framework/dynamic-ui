@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react';
+import { useState } from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
 import DBoxFile from './DBoxFile';
 import { DContextProvider } from '../../contexts';
 
@@ -79,4 +80,56 @@ it('prioritizes local icon family props over context configuration', () => {
   const icon = container.querySelector('.d-icon');
   expect(icon?.className).not.toContain('material-symbols-outlined');
   expect(icon?.querySelector('svg')).toBeInTheDocument();
+});
+
+describe('preload value', () => {
+  const fetchMock = jest.fn(() => Promise.resolve({
+    ok: true,
+    status: 200,
+    blob: () => Promise.resolve(new Blob(['img'], { type: 'image/png' })),
+  }));
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    fetchMock.mockClear();
+    global.fetch = fetchMock as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('fetches once when value and onLoad are passed inline', async () => {
+    function Wrapper() {
+      const [loaded, setLoaded] = useState<File[]>([]);
+      return (
+        <>
+          <DBoxFile
+            accept={{}}
+            value={['https://example.com/image.png']}
+            onLoad={(files) => setLoaded(files)}
+          />
+          <p>{loaded.map((file) => file.name).join(',')}</p>
+        </>
+      );
+    }
+
+    render(<Wrapper />);
+
+    expect(await screen.findByText('image.png')).toBeInTheDocument();
+    // Let any re-triggered effect run before asserting
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('refetches when the URLs change', async () => {
+    const { rerender } = render(
+      <DBoxFile accept={{}} value={['https://example.com/a.png']} />,
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    rerender(<DBoxFile accept={{}} value={['https://example.com/b.png']} />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(fetchMock).toHaveBeenLastCalledWith('https://example.com/b.png');
+  });
 });
