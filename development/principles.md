@@ -11,16 +11,16 @@ Minor and patch releases are additive; a breaking change is announced and waits 
 - **Why:** #1233 asked to restrict `size` of `DButton` and `DBadge` to `sm | lg`, and stated that it breaks the typing of anyone passing other strings, so it belonged in the next major. It was merged as `fix(types)` in #1263 and shipped in 2.12.0 as a bug fix, without a breaking-change notice.
 - **Enforced by:** nothing yet. The release notes section comes from the branch prefix (`.github/labeler.yml`), and the `BREAKING CHANGE` label is set by hand (`RELEASING.md`). `API_CONTRACT.md` versions the `api.json` schema, not the package.
 
-## 2. Types govern derived artifacts
+## 2. Types govern the type metadata derived from them
 
-The published TypeScript types are the source of truth. `api.json` and the manifests are derived from them, and a difference is a bug in the generator.
+The published TypeScript types are the source of truth for the type metadata in `api.json` (components, props, types, required). A difference there is a bug in the generator. The Storybook manifests are not derived from the types: their snippets, MDX content and defaults come from the stories, the MDX pages and the component source, which are fixed where they live.
 
 - **Why:** in #1350, `DConfirmModalContainer` had no entry in `api.json` because components were enumerated by folder instead of by export. After that fix, #1383 found the `type` of 12 props still differing from the `.d.ts`, and three exported components still missing.
 - **Enforced by:** `npm run validate:registry`, which compares `api.json` with the `.d.ts`, in the "Validate api.json" step of `.github/workflows/checks.yml`.
 
 ## 3. Generated artifacts are not edited by hand
 
-`scripts/theme/known-tokens.json`, `api.json`, the registry and the compiled CSS are generated. To change them, fix the generator and regenerate; never edit the output.
+`scripts/theme/known-tokens.json`, `api.json`, the registry and the compiled CSS are generated. To change them, change their source (SCSS, types, stories, the package version) or fix the generator when it is wrong, then regenerate; never edit the output.
 
 - **Why:** in #1321, `known-tokens.json` still described the CSS of 2.10.0 while the package shipped 2.12.0, so `theme-expand` rejected valid `var(--bs-skeleton-*)` references. The file was regenerated and a check was added so it cannot drift again.
 - **Enforced by:** `node scripts/theme/build-known-tokens.mjs --check` and `npm run validate:registry` in `checks.yml`; `dist/` and `registry/` are ignored by git. `npm version` regenerates `known-tokens.json` through `postversion`.
