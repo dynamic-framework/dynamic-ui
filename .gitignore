@@ -64,8 +64,9 @@ typings/
 .DS_Store
 
 .idea
-CLAUDE.md
-.claude/
+.claude/*
+!.claude/skills/
+CLAUDE.local.md
 
 dist
 dist-transpiled
@@ -73,7 +74,8 @@ dist-transpiled
 .jest-cache
 .developers
 
-AGENTS.md
+/development/_reports/
+/development/local-environment.md
 
 scripts/a11y-reports*
 /registry/
