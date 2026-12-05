@@ -64,7 +64,7 @@ function readJson(file) {
 
 /** Reads KEY=VALUE lines from the first ```env block of the environment file. */
 function parseEnvironment(file) {
-  const text = fs.readFileSync(file, 'utf8');
+  const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   const block = text.match(/```env\n([\s\S]*?)```/);
   if (!block) {
     throw new CheckFailure(`${file} has no \`\`\`env block.`, `Copy ${EXAMPLE} again and fill in its values.`);
@@ -109,28 +109,44 @@ function checkNode() {
 }
 
 function checkDependencies() {
-  const lockFile = path.join(ROOT, 'package-lock.json');
-  const installedFile = path.join(ROOT, 'node_modules/.package-lock.json');
-  if (!fs.existsSync(installedFile)) {
+  if (!fs.existsSync(path.join(ROOT, 'node_modules'))) {
     throw new CheckFailure('Dependencies are not installed.', 'npm ci');
   }
-  const lock = readJson(lockFile).packages ?? {};
-  const installed = readJson(installedFile).packages ?? {};
+  // Read each package from disk: npm's own record of the install can outlive
+  // a deleted or modified package directory.
+  const lock = readJson(path.join(ROOT, 'package-lock.json')).packages ?? {};
+  let installed = 0;
   const differ = Object.keys(lock).filter((key) => {
-    if (!key) return false;
-    const entry = installed[key];
-    if (!entry) return !lock[key].optional && !lock[key].devOptional;
-    return entry.version !== lock[key].version;
+    if (!key || lock[key].link) return false;
+    const pkg = path.join(ROOT, key, 'package.json');
+    if (!fs.existsSync(pkg)) return !lock[key].optional && !lock[key].devOptional;
+    installed += 1;
+    return readJson(pkg).version !== lock[key].version;
   });
   if (differ.length > 0) {
-    throw new CheckFailure(`Installed dependencies differ from package-lock.json (${differ.length}, first: ${differ[0]}).`, 'npm ci');
+    const first = differ[0];
+    throw new CheckFailure(`Installed dependencies differ from package-lock.json (${differ.length}, first: ${first}).`, 'npm ci');
   }
-  return `${Object.keys(installed).length} installed packages match package-lock.json`;
+  return `${installed} installed packages match package-lock.json`;
 }
 
 function checkHooks() {
   const { status, stdout } = run('git', ['config', 'core.hooksPath']);
-  if (status !== 0 || stdout !== '.husky/_' || !fs.existsSync(path.join(ROOT, '.husky/_'))) {
+  const dir = path.join(ROOT, '.husky/_');
+  // Git runs the generated wrappers, which load the shared helper `h`.
+  const executable = (file) => {
+    try {
+      fs.accessSync(file, fs.constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const wrappers = ['pre-commit', 'commit-msg'].map((name) => path.join(dir, name));
+  const ready = status === 0 && stdout === '.husky/_'
+    && fs.existsSync(path.join(dir, 'h'))
+    && wrappers.every((file) => fs.existsSync(file) && executable(file));
+  if (!ready) {
     throw new CheckFailure('The git hooks are not installed.', 'npm ci (its prepare script runs husky).');
   }
   return 'husky hooks installed';
@@ -161,7 +177,8 @@ function checkReports(values) {
   }
   // Compare real paths: the working directory may be reached through a symlink.
   const relative = path.relative(fs.realpathSync(ROOT), fs.realpathSync(dir));
-  const inside = relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  const outside = relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
+  const inside = !outside;
   if (inside && run('git', ['check-ignore', '-q', relative || '.']).status !== 0) {
     throw new CheckFailure(`The reports folder ${dir} is inside the repository and git does not ignore it.`, 'Use development/_reports/ or a folder outside the repository.');
   }
@@ -173,6 +190,15 @@ function warnDocs() {
     return 'docs/ exists (Storybook output): `npm run stylelint` will fail. Run `npx stylelint \'src/**/*.scss\' --rd` or delete docs/.';
   }
   return null;
+}
+
+/** True when <dir>/chrome-headless-shell-<platform>/chrome-headless-shell[.exe] exists. */
+function headlessShellExists(dir) {
+  if (!fs.existsSync(dir)) return false;
+  return fs.readdirSync(dir)
+    .filter((name) => name.startsWith('chrome-headless-shell-'))
+    .some((name) => ['chrome-headless-shell', 'chrome-headless-shell.exe']
+      .some((file) => fs.existsSync(path.join(dir, name, file))));
 }
 
 function checkBrowser() {
@@ -192,7 +218,7 @@ function checkBrowser() {
   const build = executable.match(/[/\\]chromium-(\d+)[/\\]/);
   const cache = build ? executable.slice(0, build.index) : null;
   const headless = build ? path.join(cache, `chromium_headless_shell-${build[1]}`) : null;
-  if (!fs.existsSync(executable) || (headless && !fs.existsSync(headless))) {
+  if (!fs.existsSync(executable) || (headless && !headlessShellExists(headless))) {
     throw new CheckFailure(`Chromium for Playwright ${installed} is not installed.`, 'npx playwright install chromium');
   }
   return `Chromium for Playwright ${installed}`;

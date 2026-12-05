@@ -54,7 +54,10 @@ function goodRepo(): string {
   fs.mkdirSync(repo);
   spawnSync('git', ['init', '-q'], { cwd: repo });
   spawnSync('git', ['config', 'core.hooksPath', '.husky/_'], { cwd: repo });
-  fs.mkdirSync(path.join(repo, '.husky/_'), { recursive: true });
+  write(path.join(repo, '.husky/_/h'), '');
+  ['pre-commit', 'commit-msg'].forEach((hook) => {
+    fs.writeFileSync(path.join(repo, '.husky/_', hook), '#!/usr/bin/env sh\n. "$(dirname "$0")/h"\n', { mode: 0o755 });
+  });
   write(path.join(repo, '.nvmrc'), `${NODE_MAJOR}\n`);
   write(path.join(repo, '.gitignore'), '/development/_reports/\n/development/local-environment.md\n');
   writeJson(path.join(repo, 'package.json'), {
@@ -69,12 +72,10 @@ function goodRepo(): string {
       'node_modules/platform-only': { version: '1.0.0', optional: true },
     },
   });
-  writeJson(path.join(repo, 'node_modules/.package-lock.json'), {
-    packages: { 'node_modules/a': { version: '1.0.0' } },
-  });
+  writeJson(path.join(repo, 'node_modules/a/package.json'), { name: 'a', version: '1.0.0' });
   const chromium = path.join(repo, 'cache/chromium-1/chrome');
   write(chromium, '');
-  fs.mkdirSync(path.join(repo, 'cache/chromium_headless_shell-1'), { recursive: true });
+  write(path.join(repo, 'cache/chromium_headless_shell-1/chrome-headless-shell-test/chrome-headless-shell'), '');
   writeJson(path.join(repo, 'node_modules/playwright/package.json'), { name: 'playwright', version: '1.0.0', main: 'index.js' });
   write(
     path.join(repo, 'node_modules/playwright/index.js'),
@@ -146,6 +147,13 @@ describe('preflight', () => {
       expect(result.stdout).toContain('has no value for DYNAMIC_REPORTS_DIR');
     });
 
+    test('accepts a file saved with CRLF line endings', () => {
+      const repo = goodRepo();
+      const file = path.join(repo, 'development/local-environment.md');
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\n/g, '\r\n'));
+      expect(run(repo).status).toBe(0);
+    });
+
     test('reads the file given with --environment', () => {
       const repo = goodRepo();
       const elsewhere = path.join(workdir, `environment-${count}.md`);
@@ -174,16 +182,24 @@ describe('preflight', () => {
   describe('3. dependencies', () => {
     test('fails when nothing is installed', () => {
       const repo = goodRepo();
-      fs.rmSync(path.join(repo, 'node_modules/.package-lock.json'));
+      fs.rmSync(path.join(repo, 'node_modules'), { recursive: true });
       const result = run(repo);
       expect(result.status).toBe(1);
       expect(result.stdout).toContain('Dependencies are not installed.');
       expect(result.stdout).toContain('Fix: npm ci');
     });
 
+    test('fails when a package directory was deleted', () => {
+      const repo = goodRepo();
+      fs.rmSync(path.join(repo, 'node_modules/a'), { recursive: true });
+      const result = run(repo);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain('differ from package-lock.json (1, first: node_modules/a)');
+    });
+
     test('fails when an installed version differs from the lockfile', () => {
       const repo = goodRepo();
-      writeJson(path.join(repo, 'node_modules/.package-lock.json'), { packages: { 'node_modules/a': { version: '0.9.0' } } });
+      writeJson(path.join(repo, 'node_modules/a/package.json'), { name: 'a', version: '0.9.0' });
       const result = run(repo);
       expect(result.status).toBe(1);
       expect(result.stdout).toContain('differ from package-lock.json (1, first: node_modules/a)');
@@ -196,6 +212,21 @@ describe('preflight', () => {
   });
 
   describe('4. hooks', () => {
+    test('fails when .husky/_ has no wrappers', () => {
+      const repo = goodRepo();
+      fs.rmSync(path.join(repo, '.husky/_'), { recursive: true });
+      fs.mkdirSync(path.join(repo, '.husky/_'));
+      const result = run(repo);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain('The git hooks are not installed.');
+    });
+
+    test('fails when a wrapper is not executable', () => {
+      const repo = goodRepo();
+      fs.chmodSync(path.join(repo, '.husky/_/commit-msg'), 0o644);
+      expect(run(repo).status).toBe(1);
+    });
+
     test('fails when core.hooksPath is not set', () => {
       const repo = goodRepo();
       spawnSync('git', ['config', '--unset', 'core.hooksPath'], { cwd: repo });
@@ -236,6 +267,15 @@ describe('preflight', () => {
       expect(result.stdout).toContain('git does not ignore it');
     });
 
+    test('treats a folder whose name starts with two dots as inside the repository', () => {
+      const repo = goodRepo();
+      fs.mkdirSync(path.join(repo, '..reports'));
+      setEnvironment(repo, { DYNAMIC_REPORTS_DIR: path.join(repo, '..reports') });
+      const result = run(repo);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain('git does not ignore it');
+    });
+
     test('accepts an existing folder outside the repository', () => {
       const repo = goodRepo();
       const outside = fs.mkdtempSync(path.join(workdir, 'reports-'));
@@ -271,6 +311,12 @@ describe('preflight', () => {
       const result = run(goodRepo(), ['--browser'], { FAKE_CHROMIUM: path.join(workdir, 'no-chromium') });
       expect(result.status).toBe(1);
       expect(result.stdout).toContain('Fix: npx playwright install chromium');
+    });
+
+    test('fails when the headless shell folder is empty', () => {
+      const repo = goodRepo();
+      fs.rmSync(path.join(repo, 'cache/chromium_headless_shell-1/chrome-headless-shell-test'), { recursive: true });
+      expect(run(repo, ['--browser']).status).toBe(1);
     });
 
     test('fails when the headless shell of the same build is missing', () => {
