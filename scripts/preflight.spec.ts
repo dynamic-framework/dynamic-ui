@@ -5,6 +5,10 @@
  * for each test: the contract is its output and its exit code. Each check is
  * tested in both directions: it fails on the bad case and passes on the good
  * one. `gh` is replaced by a stub placed first in PATH.
+ *
+ * The suite runs on POSIX only: the `gh` stub is a /bin/sh script and the hooks
+ * test relies on permission bits, which Windows does not have. CI runs on
+ * ubuntu-latest (.github/workflows/checks.yml).
  */
 
 import { spawnSync } from 'node:child_process';
@@ -17,6 +21,8 @@ const PREFLIGHT = path.join(ROOT, 'scripts/preflight.mjs');
 const NODE_MAJOR = process.versions.node.split('.')[0];
 
 type Run = { status: number; stdout: string };
+
+const describePosix = process.platform === 'win32' ? describe.skip : describe;
 
 let workdir: string;
 let binDir: string;
@@ -109,7 +115,7 @@ function setEnvironment(repo: string, values: Record<string, string>): void {
   }));
 }
 
-describe('preflight', () => {
+describePosix('preflight', () => {
   test('passes on a ready repository', () => {
     const result = run(goodRepo());
     expect(result.stdout).toContain('Preflight passed.');
@@ -203,6 +209,15 @@ describe('preflight', () => {
       const result = run(repo);
       expect(result.status).toBe(1);
       expect(result.stdout).toContain('differ from package-lock.json (1, first: node_modules/a)');
+    });
+
+    test('fails when an installed manifest is not valid JSON', () => {
+      const repo = goodRepo();
+      write(path.join(repo, 'node_modules/a/package.json'), '{"name": "a", "vers');
+      const result = run(repo);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain('differ from package-lock.json (1, first: node_modules/a)');
+      expect(result.stdout).toContain('Fix: npm ci');
     });
 
     test('ignores a missing optional package', () => {

@@ -121,7 +121,11 @@ function checkDependencies() {
     const pkg = path.join(ROOT, key, 'package.json');
     if (!fs.existsSync(pkg)) return !lock[key].optional && !lock[key].devOptional;
     installed += 1;
-    return readJson(pkg).version !== lock[key].version;
+    try {
+      return readJson(pkg).version !== lock[key].version;
+    } catch {
+      return true; // An unreadable manifest is a broken install.
+    }
   });
   if (differ.length > 0) {
     const first = differ[0];
