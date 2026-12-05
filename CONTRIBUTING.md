@@ -58,7 +58,7 @@ We **love** pull requests! Before [forking the repo](https://help.github.com/en/
 
 - **Link the issue.** If your pull request resolves an issue, add `Closes #123` to its description so the issue closes when the pull request is merged.
 
-- **Name the branch with its type** (`feat/`, `fix/`, `refactor/`, `chore/`, `docs/`, `test/`, `style/`, `ci/`). The branch prefix sets the pull request label, and the label sets its section in the release notes. The pull request title follows the commit guidelines below: it becomes the commit on `develop` and the line in the release notes. See [RELEASING.md](RELEASING.md).
+- **Name the branch with its type** (`feat/`, `fix/`, `refactor/`, `chore/`, `docs/`, `test/`, `style/`, `ci/`). The branch prefix sets the pull request label, and the label sets its section in the release notes. The pull request title follows the commit guidelines below: it becomes the commit on `develop` and the line in the release notes. Keep it within 92 characters: the squash merge appends ` (#1234)`, and the commit header must not exceed 100. See [RELEASING.md](RELEASING.md).
 
 - **[Resolve any merge conflicts](https://help.github.com/en/github/collaborating-with-issues-and-pull-requests/resolving-a-merge-conflict-on-github)** that occur.
 

@@ -15,9 +15,10 @@ the release publishes the package to npm, the CDN and Storybook.
    merge commit (the `master` ruleset allows nothing else). The release notes
    list the PRs whose commits are between the previous tag and this one; a
    squash would leave only this PR. This PR gets the `skip-changelog` label and
-   is not listed. Its required check is the browser a11y suite
-   (`a11y-browser.yml`), which runs only on PRs to `master`. PRs to `develop`
-   are squashed (its ruleset allows only that).
+   is not listed. Its required checks are the browser a11y suite
+   (`a11y-browser.yml`, which runs only on PRs to `master`), `Lint and Test`
+   and `PR title`. It needs no approval, and no one can bypass these rules.
+   PRs to `develop` are squashed (its ruleset allows only that).
 3. **Draft.** The push to `master` runs the `Draft release` job: it creates the
    draft `vX.Y.Z` on that commit, with notes generated from the PRs and the
    `npm diff` command for the compiled CSS. A new push to `master` before
@@ -56,7 +57,9 @@ label (`.github/release.yml`):
 A PR without any of these labels goes to "Other Changes". PRs labeled
 `skip-changelog` and Dependabot PRs are left out. The PR title is the line in
 the notes; the `PR title` check runs commitlint on it
-without its default ignores, so `2.13.0` or `Merge …` titles fail.
+without its default ignores, so `2.13.0` or `Merge …` titles fail. It also
+limits the title to 92 characters: the squash merge appends ` (#1234)`, and the
+commit header must not exceed 100.
 
 `CHANGELOG.md` is no longer updated; it keeps the history up to 2.12.1.
 
