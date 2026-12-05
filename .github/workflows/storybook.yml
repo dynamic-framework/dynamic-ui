@@ -7,12 +7,12 @@ jobs:
   storybook:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
       - name: Install dependencies
@@ -36,7 +36,7 @@ jobs:
         id: version
         run: echo "tag=${{ github.event.release.tag_name }}" >> $GITHUB_OUTPUT
       - name: Deploy latest 🚀
-        uses: JamesIves/github-pages-deploy-action@3.6.2
+        uses: JamesIves/github-pages-deploy-action@v4.9.0
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: docs
@@ -45,7 +45,7 @@ jobs:
           TARGET_FOLDER: docs/latest
           COMMIT_MESSAGE: 'doc: update storybook (latest)'
       - name: Deploy versioned 🚀
-        uses: JamesIves/github-pages-deploy-action@3.6.2
+        uses: JamesIves/github-pages-deploy-action@v4.9.0
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: docs
