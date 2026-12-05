@@ -53,29 +53,13 @@ For more details, visit the [npm package page](https://www.npmjs.com/package/@dy
 
 ### Development Commands
 
-For local development and testing, you can use the following commands after clone the project:
+Install the exact dependencies of the lockfile after cloning the project:
 
--   **Install deps:** Install required deps for development
-    ```bash
-    npm install
-    ```
+```bash
+npm ci
+```
 
--   **Build:** Compiles the project for distribution.
-    ```bash
-    npm run build
-    ```
--   **Test:** Runs all unit tests.
-    ```bash
-    npm test
-    ```
--   **Test with Coverage:** Runs unit tests and generates a coverage report.
-    ```bash
-    npm run test:coverage
-    ```
--   **Storybook:** Starts the Storybook development server to browse components.
-    ```bash
-    npm run storybook
-    ```
+What to run for each kind of change, locally and in CI, is in [development/testing.md](development/testing.md).
 
 ### Documentation and Useful Links
 - **Official Documentation:** Find guides and in-depth documentation at [docs.modyo.com/en/dynamic](https://docs.modyo.com/en/dynamic/).
