@@ -82,3 +82,6 @@ scripts/a11y-reports*
 
 # The macOS "Icon?" global pattern matches src/icons ("?" is a single-char wildcard), so re-include it.
 !src/icons/
+
+# Harness temporal que compila scripts/sass-overrides.spec.ts en la raíz.
+*.tmp.scss

@@ -4,12 +4,15 @@ $form-text-margin-top: var(--#{$prefix}ref-spacer-1) !default;
 // custom
 // The hint reads its own variables instead of the global ramp it defaults to,
 // so a theme can move it inside a zone without dragging every gray with it.
-// The `-value` pair holds the default that `:root` declares.
-$form-text-color-value: var(--#{$prefix}gray-500) !default;
-$form-text-font-size-value: $small-font-size !default;
+// The `-value` pair holds the default that `:root` declares, seeded from a
+// build-time Sass override when there is one. See `form-input-variables`.
+$form-text-color-value: if(global-variable-exists("form-text-color"), $form-text-color, var(--#{$prefix}gray-500)) !default;
+$form-text-font-size-value: if(global-variable-exists("form-text-font-size"), $form-text-font-size, $small-font-size) !default;
 
-$form-text-color: var(--#{$prefix}form-text-color) !default;
-$form-text-font-size: var(--#{$prefix}form-text-font-size) !default;
+// stylelint-disable-next-line scss/dollar-variable-default
+$form-text-color: var(--#{$prefix}form-text-color);
+// stylelint-disable-next-line scss/dollar-variable-default
+$form-text-font-size: var(--#{$prefix}form-text-font-size);
 // end custom
 // scss-docs-end form-text-variables
 
@@ -35,45 +38,61 @@ $input-font-size-lg: var(--#{$prefix}ref-spacer-5) !default;
 // custom
 // Every property the input paints goes through an `--bs-input-*` variable, so
 // a theme moves the field without re-pointing the global token it defaults to.
-// The `-value` pair holds that default, which `:root` declares: reading and
-// declaring the same name here would be a cycle.
-$input-bg-value: var(--#{$prefix}white) !default;
-$input-color-value: var(--#{$prefix}body-color) !default;
+// Each name comes in a pair:
+//
+// - `$input-X-value` is what `:root` declares. It is seeded from an existing
+//   `$input-X` — a build-time override set before importing Dynamic — and
+//   falls back to the global token when there is none. Reading and declaring
+//   the same custom property would be a cycle, hence the second name.
+// - `$input-X` is what every rule emits, and it is always the `var()`. It is
+//   assigned without `!default` on purpose: an override already travelled into
+//   the `-value` above, so re-reading it here would bake the literal into the
+//   rules that take the Sass variable (`.form-control`, `.d-select__control`)
+//   while the ones that take the custom property (`.input-group` and its
+//   addons) kept the library default — the two halves of the same field
+//   disagreeing, which is what this pairing exists to prevent.
+$input-bg-value: if(global-variable-exists("input-bg"), $input-bg, var(--#{$prefix}white)) !default;
+$input-color-value: if(global-variable-exists("input-color"), $input-color, var(--#{$prefix}body-color)) !default;
 
-$input-disabled-color-value: var(--#{$prefix}body-color) !default;
-$input-disabled-bg-value: var(--#{$prefix}gray-100) !default;
-$input-disabled-border-color-value: var(--#{$prefix}gray-300) !default;
+$input-disabled-color-value: if(global-variable-exists("input-disabled-color"), $input-disabled-color, var(--#{$prefix}body-color)) !default;
+$input-disabled-bg-value: if(global-variable-exists("input-disabled-bg"), $input-disabled-bg, var(--#{$prefix}gray-100)) !default;
+$input-disabled-border-color-value: if(global-variable-exists("input-disabled-border-color"), $input-disabled-border-color, var(--#{$prefix}gray-300)) !default;
 
-$input-border-color-value: var(--#{$prefix}border-color) !default;
-$input-border-width-value: $input-btn-border-width !default;
-$input-border-radius-value: var(--#{$prefix}border-radius-sm) !default;
+$input-border-color-value: if(global-variable-exists("input-border-color"), $input-border-color, var(--#{$prefix}border-color)) !default;
+$input-border-width-value: if(global-variable-exists("input-border-width"), $input-border-width, $input-btn-border-width) !default;
+$input-border-radius-value: if(global-variable-exists("input-border-radius"), $input-border-radius, var(--#{$prefix}border-radius-sm)) !default;
 // The sized variants default to the base radius: one declaration moves the
 // three, and a theme that wants them apart still has a name for each.
-$input-border-radius-sm-value: var(--#{$prefix}input-border-radius) !default;
-$input-border-radius-lg-value: var(--#{$prefix}input-border-radius) !default;
+$input-border-radius-sm-value: if(global-variable-exists("input-border-radius-sm"), $input-border-radius-sm, var(--#{$prefix}input-border-radius)) !default;
+$input-border-radius-lg-value: if(global-variable-exists("input-border-radius-lg"), $input-border-radius-lg, var(--#{$prefix}input-border-radius)) !default;
 
-$input-focus-border-color-value: var(--#{$prefix}gray-200) !default;
-$input-focus-box-shadow-value: $input-btn-focus-box-shadow !default;
+$input-focus-border-color-value: if(global-variable-exists("input-focus-border-color"), $input-focus-border-color, var(--#{$prefix}gray-200)) !default;
+$input-focus-box-shadow-value: if(global-variable-exists("input-focus-box-shadow"), $input-focus-box-shadow, $input-btn-focus-box-shadow) !default;
 
-$input-placeholder-color-value: var(--#{$prefix}border-color) !default;
+$input-placeholder-color-value: if(global-variable-exists("input-placeholder-color"), $input-placeholder-color, var(--#{$prefix}border-color)) !default;
 
-$input-bg: var(--#{$prefix}input-bg) !default;
-$input-color: var(--#{$prefix}input-color) !default;
+// No `!default` here, which is why the rule is off for this block: the
+// override point is the `-value` above, which carries the flag and has already
+// picked up whatever a custom bundle set.
+// stylelint-disable scss/dollar-variable-default
+$input-bg: var(--#{$prefix}input-bg);
+$input-color: var(--#{$prefix}input-color);
 
-$input-disabled-color: var(--#{$prefix}input-disabled-color) !default;
-$input-disabled-bg: var(--#{$prefix}input-disabled-bg) !default;
-$input-disabled-border-color: var(--#{$prefix}input-disabled-border-color) !default;
+$input-disabled-color: var(--#{$prefix}input-disabled-color);
+$input-disabled-bg: var(--#{$prefix}input-disabled-bg);
+$input-disabled-border-color: var(--#{$prefix}input-disabled-border-color);
 
-$input-border-color: var(--#{$prefix}input-border-color) !default;
-$input-border-width: var(--#{$prefix}input-border-width) !default;
-$input-border-radius: var(--#{$prefix}input-border-radius) !default;
-$input-border-radius-sm: var(--#{$prefix}input-border-radius-sm) !default;
-$input-border-radius-lg: var(--#{$prefix}input-border-radius-lg) !default;
+$input-border-color: var(--#{$prefix}input-border-color);
+$input-border-width: var(--#{$prefix}input-border-width);
+$input-border-radius: var(--#{$prefix}input-border-radius);
+$input-border-radius-sm: var(--#{$prefix}input-border-radius-sm);
+$input-border-radius-lg: var(--#{$prefix}input-border-radius-lg);
 
-$input-focus-border-color: var(--#{$prefix}input-focus-border-color) !default;
-$input-focus-box-shadow: var(--#{$prefix}input-focus-box-shadow) !default;
+$input-focus-border-color: var(--#{$prefix}input-focus-border-color);
+$input-focus-box-shadow: var(--#{$prefix}input-focus-box-shadow);
 
-$input-placeholder-color: var(--#{$prefix}input-placeholder-color) !default;
+$input-placeholder-color: var(--#{$prefix}input-placeholder-color);
+// stylelint-enable scss/dollar-variable-default
 // end custom
 
 $input-box-shadow: 0 0 0 transparent !default; // to avoid the none in the bootstrap box-shadow calculation
