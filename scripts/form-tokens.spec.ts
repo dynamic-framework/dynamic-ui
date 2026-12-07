@@ -178,5 +178,31 @@ describe('un override Sass sigue fijando el token del campo (#1276)', () => {
       // sitio: sería volver al par partido.
       expect(menu).not.toMatch(/background:\s*var\(--bs-input-bg\)/);
     });
+
+    /*
+     * El realce de una opción era un gris claro fijo sin color propio: sobre
+     * un menú oscuro dejaba el texto del menú encima, 1.30:1 medido en
+     * Chromium. Ahora sale teñido de la propia superficie y lleva su texto.
+     */
+    it('el realce de una opción se tiñe del menú y trae su propio texto', () => {
+      const focused = rule(css, '.d-select .d-select__option--is-focused');
+      expect(focused).toContain('color: var(--bs-select-option-focus-color, var(--bs-select-menu-color, var(--bs-input-color)))');
+      expect(focused).toContain('color-mix(in srgb, var(--bs-select-menu-bg, var(--bs-input-bg)), var(--bs-select-menu-color, var(--bs-input-color)) 13%)');
+      // Nunca el gris fijo de antes, que no sigue a la superficie.
+      expect(focused).not.toContain('var(--bs-gray-100)');
+    });
+
+    /*
+     * La opción seleccionada tiene paleta propia, así que su realce se tiñe de
+     * ESA superficie: tomar la del menú le pondría debajo un fondo de la otra
+     * familia y el --bs-secondary de encima dejaría de contrastar.
+     */
+    it('el realce de la seleccionada se queda en su propia paleta', () => {
+      const selectedFocused = rule(css, '.d-select .d-select__option--is-selected.d-select__option--is-focused');
+      expect(selectedFocused).toContain('color: var(--bs-select-option-selected-color, var(--bs-secondary))');
+      expect(selectedFocused).toContain('color-mix(in srgb, var(--bs-select-option-selected-bg, var(--bs-gray-50))');
+      // No hereda el realce del menú, que es de la otra familia.
+      expect(selectedFocused).not.toContain('--bs-select-menu-bg');
+    });
   });
 });

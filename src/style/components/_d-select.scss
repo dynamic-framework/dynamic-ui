@@ -1,14 +1,38 @@
 // stylelint-disable selector-class-pattern
 
+// The menu surface and its text, falling back to the field's. They live in
+// Sass variables because several rules read them and the chain is long; the
+// `var()` still resolves at each declaration, not here.
+$select-menu-bg: var(--#{$prefix}select-menu-bg, #{$input-bg}) !default;
+$select-menu-color: var(--#{$prefix}select-menu-color, #{$input-color}) !default;
+
+// The hovered option takes the menu's own surface tinted toward the menu's
+// text, so it moves in the right direction on a light menu and on a dark one
+// alike, with nothing declared by the theme. A fixed colour cannot: the light
+// grey this used to be left the menu's text sitting on it at 1.30:1 as soon as
+// the field went dark.
+$select-option-focus-bg: var(
+  --#{$prefix}select-option-focus-bg,
+  unquote("color-mix(in srgb, #{$select-menu-bg}, #{$select-menu-color} 13%)")
+) !default;
+$select-option-focus-color: var(--#{$prefix}select-option-focus-color, #{$select-menu-color}) !default;
+
+// The selected option carries a palette of its own, so hovering it tints THAT
+// surface toward THAT text: mixing from the menu instead would put a surface
+// from the other family under it and break the contrast the pair already has.
+$select-option-selected-bg: var(--#{$prefix}select-option-selected-bg, var(--#{$prefix}gray-50)) !default;
+$select-option-selected-color: var(--#{$prefix}select-option-selected-color, var(--#{$prefix}secondary)) !default;
+$select-option-selected-focus-bg: var(
+  --#{$prefix}select-option-selected-focus-bg,
+  unquote("color-mix(in srgb, #{$select-option-selected-bg}, #{$select-option-selected-color} 10%)")
+) !default;
+
 .d-select {
   --#{$prefix}select-gap: #{$spacer-2};
 
   // select
   --#{$prefix}select-menu-shadow: #{$box-shadow-sm};
   --#{$prefix}select-menu-z-index: #{$zindex-dropdown};
-  --#{$prefix}select-option-selected-bg: var(--#{$prefix}gray-50);
-  --#{$prefix}select-option-focus-bg: var(--#{$prefix}gray-100);
-  --#{$prefix}select-option-selected-color: var(--#{$prefix}secondary);
   --#{$prefix}select-option-selected-font-weight: var(--#{$prefix}fw-bold);
   --#{$prefix}select-option-is-checkbox-font-size: var(--#{$prefix}body-font-size);
   --#{$prefix}select-option-is-checkbox-font-weight: var(--#{$prefix}fw-normal);
@@ -168,15 +192,21 @@
     padding: $input-padding-y $input-padding-x;
   }
 
-  .d-select__option--is-selected.d-select__option--is-focused,
   .d-select__option--is-focused {
-    background: var(--#{$prefix}select-option-focus-bg);
+    color: #{$select-option-focus-color};
+    background: #{$select-option-focus-bg};
   }
 
   .d-select__option--is-selected {
     font-weight: var(--#{$prefix}select-option-selected-font-weight);
-    color: var(--#{$prefix}select-option-selected-color);
-    background: var(--#{$prefix}select-option-selected-bg);
+    color: #{$select-option-selected-color};
+    background: #{$select-option-selected-bg};
+  }
+
+  // Beats both rules above on specificity: it carries one class more.
+  .d-select__option--is-selected.d-select__option--is-focused {
+    color: #{$select-option-selected-color};
+    background: #{$select-option-selected-focus-bg};
   }
 
   // select multi control

@@ -1,6 +1,6 @@
 {
   "dynamicUi": "2.13.0",
-  "count": 1925,
+  "count": 1923,
   "tokens": [
     "--bs-accordion-active-bg",
     "--bs-accordion-active-color",
@@ -1683,13 +1683,11 @@
     "--bs-select-multi-value-remove-color",
     "--bs-select-multi-value-remove-hover-background",
     "--bs-select-multi-value-remove-hover-color",
-    "--bs-select-option-focus-bg",
     "--bs-select-option-has-icon-icon-size",
     "--bs-select-option-is-checkbox-color",
     "--bs-select-option-is-checkbox-font-size",
     "--bs-select-option-is-checkbox-font-weight",
     "--bs-select-option-selected-bg",
-    "--bs-select-option-selected-color",
     "--bs-select-option-selected-font-weight",
     "--bs-shadow-confirm-modal",
     "--bs-skeleton-animation",

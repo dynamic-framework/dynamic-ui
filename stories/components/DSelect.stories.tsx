@@ -41,9 +41,11 @@ To understand in more detail the aspects covered by this component, review the f
 | --${PREFIX_BS}select-menu-bg                        | :root         | css color unit  | Input menu background                        |
 | --${PREFIX_BS}select-menu-color                     | :root         | css color unit  | Input menu text color                        |
 | --${PREFIX_BS}select-menu-shadow                    | .d-select     | css shadow      | Input menu shadow                            |
-| --${PREFIX_BS}select-option-focus-bg                | .d-select     | css color unit  | Input menu option focus background           |
-| --${PREFIX_BS}select-option-selected-color          | .d-select     | css color unit  | Input menu selected option text color        |
-| --${PREFIX_BS}select-option-selected-bg             | .d-select     | css color unit  | Input menu selected option background color  |
+| --${PREFIX_BS}select-option-focus-bg                | :root         | css color unit  | Input menu option focus background           |
+| --${PREFIX_BS}select-option-focus-color             | :root         | css color unit  | Input menu option focus text color           |
+| --${PREFIX_BS}select-option-selected-color          | :root         | css color unit  | Input menu selected option text color        |
+| --${PREFIX_BS}select-option-selected-bg             | :root         | css color unit  | Input menu selected option background color  |
+| --${PREFIX_BS}select-option-selected-focus-bg       | :root         | css color unit  | Input menu selected option focus background  |
 | --${PREFIX_BS}select-option-is-checkbox-font-size   | .d-select     | css length unit | Input menu option checkbox label font size   |
 | --${PREFIX_BS}select-option-is-checkbox-font-weight | .d-select     | css length unit | Input menu option checkbox label font weight |
 | --${PREFIX_BS}select-option-is-checkbox-color       | .d-select     | css color unit  | Input menu option checkbox text color        |
@@ -57,12 +59,21 @@ To understand in more detail the aspects covered by this component, review the f
 | --${PREFIX_BS}select-indicator-width                | .d-select     | css length unit | Input indicator width                        |
 | --${PREFIX_BS}select-indicator-height               | .d-select     | css length unit | Input indicator height                       |
 
-\`--${PREFIX_BS}select-menu-bg\` and \`--${PREFIX_BS}select-menu-color\` are not declared by the library:
-they fall back to \`--${PREFIX_BS}input-bg\` and \`--${PREFIX_BS}input-color\` where they are read, so the
-menu follows the field unless you give it a surface of its own. Move the two together — a dark menu with the
-field's light text leaves the unselected options unreadable — and remember that
-\`--${PREFIX_BS}select-option-focus-bg\` and \`--${PREFIX_BS}select-option-selected-bg\` still paint their
-own light backgrounds.
+The menu surface and the option states are not declared by the library: each falls back where it is read, so
+the menu follows the field and the states follow the menu without the theme declaring anything.
+
+| Token | Falls back to |
+|---|---|
+| \`--${PREFIX_BS}select-menu-bg\` / \`--${PREFIX_BS}select-menu-color\` | \`--${PREFIX_BS}input-bg\` / \`--${PREFIX_BS}input-color\` |
+| \`--${PREFIX_BS}select-option-focus-bg\` | the menu surface tinted 13% toward the menu text |
+| \`--${PREFIX_BS}select-option-focus-color\` | the menu text |
+| \`--${PREFIX_BS}select-option-selected-bg\` / \`--${PREFIX_BS}select-option-selected-color\` | \`--${PREFIX_BS}gray-50\` / \`--${PREFIX_BS}secondary\` |
+| \`--${PREFIX_BS}select-option-selected-focus-bg\` | the selected surface tinted 10% toward the selected text |
+
+The hover tint is derived instead of fixed so that it moves in the right direction on a dark menu as well as a
+light one: a fixed light grey left the menu's own text on top of it. The selected option keeps a palette of its
+own, so its hover is tinted from that surface and not from the menu's — mixing the two families would break the
+contrast the pair already has. Declaring a background on your own means declaring its text with it.
         `,
       },
     },
