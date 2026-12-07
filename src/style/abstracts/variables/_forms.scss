@@ -61,10 +61,15 @@ $input-disabled-border-color-value: if(global-variable-exists("input-disabled-bo
 $input-border-color-value: if(global-variable-exists("input-border-color"), $input-border-color, var(--#{$prefix}border-color)) !default;
 $input-border-width-value: if(global-variable-exists("input-border-width"), $input-border-width, $input-btn-border-width) !default;
 $input-border-radius-value: if(global-variable-exists("input-border-radius"), $input-border-radius, var(--#{$prefix}border-radius-sm)) !default;
-// The sized variants default to the base radius: one declaration moves the
-// three, and a theme that wants them apart still has a name for each.
-$input-border-radius-sm-value: if(global-variable-exists("input-border-radius-sm"), $input-border-radius-sm, var(--#{$prefix}input-border-radius)) !default;
-$input-border-radius-lg-value: if(global-variable-exists("input-border-radius-lg"), $input-border-radius-lg, var(--#{$prefix}input-border-radius)) !default;
+// The sized variants fall back to the base radius at the point of use, not in
+// `:root`: an alias between two tokens of the same component resolves where it
+// is declared, so declaring `--#{$prefix}input-border-radius-sm:
+// var(--#{$prefix}input-border-radius)` up there would freeze it to the root
+// radius and a zone that moves only the base would leave `.form-control-sm`
+// rounded differently from the `.input-group` drawn around it. Left undeclared
+// they stay `null`, and `:root` only emits them for a build-time override.
+$input-border-radius-sm-value: if(global-variable-exists("input-border-radius-sm"), $input-border-radius-sm, null) !default;
+$input-border-radius-lg-value: if(global-variable-exists("input-border-radius-lg"), $input-border-radius-lg, null) !default;
 
 $input-focus-border-color-value: if(global-variable-exists("input-focus-border-color"), $input-focus-border-color, var(--#{$prefix}gray-200)) !default;
 $input-focus-box-shadow-value: if(global-variable-exists("input-focus-box-shadow"), $input-focus-box-shadow, $input-btn-focus-box-shadow) !default;
@@ -85,8 +90,8 @@ $input-disabled-border-color: var(--#{$prefix}input-disabled-border-color);
 $input-border-color: var(--#{$prefix}input-border-color);
 $input-border-width: var(--#{$prefix}input-border-width);
 $input-border-radius: var(--#{$prefix}input-border-radius);
-$input-border-radius-sm: var(--#{$prefix}input-border-radius-sm);
-$input-border-radius-lg: var(--#{$prefix}input-border-radius-lg);
+$input-border-radius-sm: var(--#{$prefix}input-border-radius-sm, var(--#{$prefix}input-border-radius));
+$input-border-radius-lg: var(--#{$prefix}input-border-radius-lg, var(--#{$prefix}input-border-radius));
 
 $input-focus-border-color: var(--#{$prefix}input-focus-border-color);
 $input-focus-box-shadow: var(--#{$prefix}input-focus-box-shadow);

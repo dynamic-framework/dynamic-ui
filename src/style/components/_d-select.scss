@@ -141,11 +141,19 @@
   }
 
   // select menu
+  //
+  // The menu is its own surface: it follows the field unless a theme gives it
+  // a colour of its own. Text and background travel together on purpose —
+  // taking only the field's background would leave the options on the body
+  // colour, dark text on a dark menu. The fallback resolves here and not in a
+  // declaration on `.d-select`, so a zone that moves `--#{$prefix}input-bg`
+  // moves the menu with it.
   .d-select__menu-list {
     top: calc(var(--#{$prefix}input-border-width) * 2);
     z-index: var(--#{$prefix}select-menu-z-index);
     margin: calc(var(--#{$prefix}input-border-width) * -1);
-    background: $input-bg;
+    color: var(--#{$prefix}select-menu-color, #{$input-color});
+    background: var(--#{$prefix}select-menu-bg, #{$input-bg});
     border-radius: var(--#{$prefix}input-border-radius);
     box-shadow: var(--#{$prefix}select-menu-shadow);
   }
@@ -256,7 +264,8 @@
     width: var(--#{$prefix}select-check-width);
     height: var(--#{$prefix}select-check-height);
     margin-right: var(--#{$prefix}select-check-margin-end);
-    background: $input-bg;
+    // The box sits on the menu, so it takes the menu's surface, not the field's.
+    background: var(--#{$prefix}select-menu-bg, #{$input-bg});
 
     border: var(--#{$prefix}select-check-border-width) solid var(--#{$prefix}input-border-color);
     border-radius: var(--#{$prefix}select-check-border-radius);

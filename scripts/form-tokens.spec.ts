@@ -1,5 +1,10 @@
 /**
- * Las variables Sass siguen siendo defaults de build.
+ * El cableado de los tokens del campo: #1276.
+ *
+ * Dos partes. La primera, que las variables Sass siguen siendo defaults de
+ * build. La segunda, que los tokens que caen a otro se resuelven donde se
+ * leen y no en `:root`, porque un alias declarado arriba se congela con el
+ * valor del raíz y una zona ya no lo mueve.
  *
  * `stories/foundations/DesignTokens.mdx` promete que un bundle propio puede
  * fijar un token con una variable Sass antes de importar Dynamic. Desde #1276
@@ -80,6 +85,12 @@ const CASES = [
 
 const OVERRIDES = Object.fromEntries(CASES.map(({ sassVar, value }) => [sassVar, value]));
 
+/** Las declaraciones de una regla, sea cual sea su selector, que citan un token. */
+function declarationsReading(css: string, token: string): string[] {
+  return (css.match(new RegExp(`^\\s*[a-z-]+:[^;]*var\\(${token}[^;]*;`, 'gm')) ?? [])
+    .map((line) => line.trim());
+}
+
 describe('un override Sass sigue fijando el token del campo (#1276)', () => {
   const describeIfSass = fs.existsSync(SASS_ENTRY) ? describe : describe.skip;
 
@@ -115,14 +126,57 @@ describe('un override Sass sigue fijando el token del campo (#1276)', () => {
   });
 
   describeIfSass('sin ningún override', () => {
-    it('el raíz conserva los tokens globales de la librería', () => {
-      const css = compileWith({});
+    let css = '';
 
+    beforeAll(() => {
+      css = compileWith({});
+    }, 120_000);
+
+    it('el raíz conserva los tokens globales de la librería', () => {
       expect(rootValue(css, '--bs-input-bg')).toBe('var(--bs-white)');
       expect(rootValue(css, '--bs-input-color')).toBe('var(--bs-body-color)');
       expect(rootValue(css, '--bs-input-border-color')).toBe('var(--bs-border-color)');
       expect(rootValue(css, '--bs-input-disabled-bg')).toBe('var(--bs-gray-100)');
       expect(rootValue(css, '--bs-form-text-color')).toBe('var(--bs-gray-500)');
-    }, 120_000);
+    });
+
+    /*
+     * Una zona que mueve sólo `--bs-input-border-radius` tiene que mover los
+     * tres controles. Si `:root` declarase los tamaños apuntando al base, el
+     * alias se resolvería allí con el radio del raíz y `.form-control-sm`
+     * quedaría con una curva distinta de la del `.input-group` que lo rodea.
+     */
+    it('los radios de tamaño caen al base donde se leen, no en el raíz', () => {
+      expect(rootValue(css, '--bs-input-border-radius')).toBe('var(--bs-border-radius-sm)');
+      expect(rootValue(css, '--bs-input-border-radius-sm')).toBeUndefined();
+      expect(rootValue(css, '--bs-input-border-radius-lg')).toBeUndefined();
+
+      for (const token of ['--bs-input-border-radius-sm', '--bs-input-border-radius-lg']) {
+        const reads = declarationsReading(css, token);
+        expect(reads.length).toBeGreaterThan(0);
+        for (const declaration of reads) {
+          expect(declaration).toContain(`var(${token}, var(--bs-input-border-radius))`);
+        }
+      }
+    });
+
+    /*
+     * El menú de DSelect tomaba el fondo del campo y dejaba el texto en el del
+     * cuerpo: con `--bs-input-bg` oscuro y `--bs-input-color` claro, las
+     * opciones sin seleccionar quedaban en texto oscuro sobre fondo oscuro.
+     */
+    it('el menú de DSelect mueve fondo y texto juntos', () => {
+      const menu = rule(css, '.d-select .d-select__menu-list');
+      expect(menu).toContain('color: var(--bs-select-menu-color, var(--bs-input-color))');
+      expect(menu).toContain('background: var(--bs-select-menu-bg, var(--bs-input-bg))');
+
+      // La casilla de una opción se apoya en el menú, no en el campo.
+      expect(rule(css, '.d-select .d-select__check'))
+        .toContain('background: var(--bs-select-menu-bg, var(--bs-input-bg))');
+
+      // Y el menú no se queda con el fondo del campo por su cuenta en ningún
+      // sitio: sería volver al par partido.
+      expect(menu).not.toMatch(/background:\s*var\(--bs-input-bg\)/);
+    });
   });
 });

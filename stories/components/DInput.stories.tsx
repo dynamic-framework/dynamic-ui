@@ -77,6 +77,11 @@ and so it does [Input Group CSS Variables](https://getbootstrap.com/docs/5.3/for
 | --${PREFIX_BS}form-text-color             | :root         | css color unit  | Hint color                  |
 | --${PREFIX_BS}form-text-font-size         | :root         | css length unit | Hint font size              |
 | --${PREFIX_BS}form-control-text-align     | .form-control | css text align  | Input text align            |
+
+\`--${PREFIX_BS}input-border-radius-sm\` and \`--${PREFIX_BS}input-border-radius-lg\` are not declared by
+the library: each falls back to \`--${PREFIX_BS}input-border-radius\` where it is read, so moving the base
+radius moves the three sizes and the \`.input-group\` outline with them. Declare one only to give that size
+a radius of its own.
         `,
       },
     },

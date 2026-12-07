@@ -223,8 +223,15 @@
   --#{$prefix}input-border-color: #{$input-border-color-value};
   --#{$prefix}input-border-width: #{$input-border-width-value};
   --#{$prefix}input-border-radius: #{$input-border-radius-value};
-  --#{$prefix}input-border-radius-sm: #{$input-border-radius-sm-value};
-  --#{$prefix}input-border-radius-lg: #{$input-border-radius-lg-value};
+  // Only when a custom bundle pinned them: left undeclared the sized variants
+  // fall back to the base radius where they are read, so a zone that moves the
+  // base moves the three. See `form-input-variables`.
+  @if $input-border-radius-sm-value {
+    --#{$prefix}input-border-radius-sm: #{$input-border-radius-sm-value};
+  }
+  @if $input-border-radius-lg-value {
+    --#{$prefix}input-border-radius-lg: #{$input-border-radius-lg-value};
+  }
 
   --#{$prefix}input-focus-border-color: #{$input-focus-border-color-value};
   --#{$prefix}input-focus-box-shadow: #{$input-focus-box-shadow-value};

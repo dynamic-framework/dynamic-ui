@@ -1,6 +1,6 @@
 {
   "dynamicUi": "2.13.0",
-  "count": 1927,
+  "count": 1925,
   "tokens": [
     "--bs-accordion-active-bg",
     "--bs-accordion-active-color",
@@ -1202,8 +1202,6 @@
     "--bs-input-bg",
     "--bs-input-border-color",
     "--bs-input-border-radius",
-    "--bs-input-border-radius-lg",
-    "--bs-input-border-radius-sm",
     "--bs-input-border-width",
     "--bs-input-color",
     "--bs-input-currency-symbol-color",

@@ -38,6 +38,8 @@ To understand in more detail the aspects covered by this component, review the f
 | --${PREFIX_BS}form-text-color                       | :root         | css color unit  | Hint color                                   |
 | --${PREFIX_BS}form-control-text-align               | .form-control | css text align  | Input text align                             |
 | --${PREFIX_BS}select-gap                            | .d-select     | css length unit | Space between layout elements                |
+| --${PREFIX_BS}select-menu-bg                        | :root         | css color unit  | Input menu background                        |
+| --${PREFIX_BS}select-menu-color                     | :root         | css color unit  | Input menu text color                        |
 | --${PREFIX_BS}select-menu-shadow                    | .d-select     | css shadow      | Input menu shadow                            |
 | --${PREFIX_BS}select-option-focus-bg                | .d-select     | css color unit  | Input menu option focus background           |
 | --${PREFIX_BS}select-option-selected-color          | .d-select     | css color unit  | Input menu selected option text color        |
@@ -54,6 +56,13 @@ To understand in more detail the aspects covered by this component, review the f
 | --${PREFIX_BS}select-multi-value-label-color        | .d-select     | css color unit  | Input multi value label color                |
 | --${PREFIX_BS}select-indicator-width                | .d-select     | css length unit | Input indicator width                        |
 | --${PREFIX_BS}select-indicator-height               | .d-select     | css length unit | Input indicator height                       |
+
+\`--${PREFIX_BS}select-menu-bg\` and \`--${PREFIX_BS}select-menu-color\` are not declared by the library:
+they fall back to \`--${PREFIX_BS}input-bg\` and \`--${PREFIX_BS}input-color\` where they are read, so the
+menu follows the field unless you give it a surface of its own. Move the two together — a dark menu with the
+field's light text leaves the unselected options unreadable — and remember that
+\`--${PREFIX_BS}select-option-focus-bg\` and \`--${PREFIX_BS}select-option-selected-bg\` still paint their
+own light backgrounds.
         `,
       },
     },
