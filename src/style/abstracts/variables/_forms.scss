@@ -1,6 +1,16 @@
 // scss-docs-start form-text-variables
 $form-text-margin-top: var(--#{$prefix}ref-spacer-1) !default;
-$form-text-color: var(--#{$prefix}gray-500) !default;
+
+// custom
+// The hint reads its own variables instead of the global ramp it defaults to,
+// so a theme can move it inside a zone without dragging every gray with it.
+// The `-value` pair holds the default that `:root` declares.
+$form-text-color-value: var(--#{$prefix}gray-500) !default;
+$form-text-font-size-value: $small-font-size !default;
+
+$form-text-color: var(--#{$prefix}form-text-color) !default;
+$form-text-font-size: var(--#{$prefix}form-text-font-size) !default;
+// end custom
 // scss-docs-end form-text-variables
 
 // scss-docs-start form-label-variables
@@ -22,23 +32,53 @@ $input-padding-x-lg: $spacer-4 !default;
 $input-padding-y-lg: $spacer-4 !default;
 $input-font-size-lg: var(--#{$prefix}ref-spacer-5) !default;
 
-$input-bg: var(--#{$prefix}white) !default;
-$input-disabled-color: var(--#{$prefix}body-color) !default;
-$input-disabled-bg: var(--#{$prefix}gray-100) !default;
-$input-disabled-border-color: var(--#{$prefix}gray-300) !default;
+// custom
+// Every property the input paints goes through an `--bs-input-*` variable, so
+// a theme moves the field without re-pointing the global token it defaults to.
+// The `-value` pair holds that default, which `:root` declares: reading and
+// declaring the same name here would be a cycle.
+$input-bg-value: var(--#{$prefix}white) !default;
+$input-color-value: var(--#{$prefix}body-color) !default;
 
-$input-color: var(--#{$prefix}body-color) !default;
+$input-disabled-color-value: var(--#{$prefix}body-color) !default;
+$input-disabled-bg-value: var(--#{$prefix}gray-100) !default;
+$input-disabled-border-color-value: var(--#{$prefix}gray-300) !default;
+
+$input-border-color-value: var(--#{$prefix}border-color) !default;
+$input-border-width-value: $input-btn-border-width !default;
+$input-border-radius-value: var(--#{$prefix}border-radius-sm) !default;
+// The sized variants default to the base radius: one declaration moves the
+// three, and a theme that wants them apart still has a name for each.
+$input-border-radius-sm-value: var(--#{$prefix}input-border-radius) !default;
+$input-border-radius-lg-value: var(--#{$prefix}input-border-radius) !default;
+
+$input-focus-border-color-value: var(--#{$prefix}gray-200) !default;
+$input-focus-box-shadow-value: $input-btn-focus-box-shadow !default;
+
+$input-placeholder-color-value: var(--#{$prefix}border-color) !default;
+
+$input-bg: var(--#{$prefix}input-bg) !default;
+$input-color: var(--#{$prefix}input-color) !default;
+
+$input-disabled-color: var(--#{$prefix}input-disabled-color) !default;
+$input-disabled-bg: var(--#{$prefix}input-disabled-bg) !default;
+$input-disabled-border-color: var(--#{$prefix}input-disabled-border-color) !default;
+
+$input-border-color: var(--#{$prefix}input-border-color) !default;
+$input-border-width: var(--#{$prefix}input-border-width) !default;
+$input-border-radius: var(--#{$prefix}input-border-radius) !default;
+$input-border-radius-sm: var(--#{$prefix}input-border-radius-sm) !default;
+$input-border-radius-lg: var(--#{$prefix}input-border-radius-lg) !default;
+
+$input-focus-border-color: var(--#{$prefix}input-focus-border-color) !default;
+$input-focus-box-shadow: var(--#{$prefix}input-focus-box-shadow) !default;
+
+$input-placeholder-color: var(--#{$prefix}input-placeholder-color) !default;
+// end custom
+
 $input-box-shadow: 0 0 0 transparent !default; // to avoid the none in the bootstrap box-shadow calculation
 
-$input-border-color: var(--#{$prefix}border-color) !default;
-$input-border-radius: var(--#{$prefix}border-radius-sm) !default;
-$input-border-radius-sm: var(--#{$prefix}border-radius-sm) !default;
-$input-border-radius-lg: var(--#{$prefix}border-radius-sm) !default;
-
-$input-focus-border-color: var(--#{$prefix}gray-200) !default;
 $input-focus-width: $input-btn-focus-width !default;
-
-$input-placeholder-color: var(--#{$prefix}border-color) !default;
 
 $input-plaintext-color: var(--#{$prefix}body-color) !default;
 // scss-docs-end form-input-variables
@@ -74,7 +114,7 @@ $form-switch-checked-bg-image: var(--#{$prefix}form-switch-icon-checked) !defaul
 // scss-docs-end form-switch-variables
 
 // scss-docs-start input-group-variables
-$input-group-addon-bg: var(--#{$prefix}white) !default;
+$input-group-addon-bg: $input-bg !default; // follows the field so an addon never breaks it
 $input-group-addon-border-color: transparent !default;
 // scss-docs-end input-group-variables
 

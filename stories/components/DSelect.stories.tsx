@@ -29,9 +29,13 @@ To understand in more detail the aspects covered by this component, review the f
 | --${PREFIX_BS}label-font-size                       | :root         | css length unit | Label font size                              |
 | --${PREFIX_BS}label-padding-x                       | :root         | css length unit | Label horizontal padding                     |
 | --${PREFIX_BS}label-padding-y                       | :root         | css length unit | Label vertical padding                       |
+| --${PREFIX_BS}input-bg                              | :root         | css color unit  | Select control background                    |
+| --${PREFIX_BS}input-color                           | :root         | css color unit  | Select control text color                    |
+| --${PREFIX_BS}input-placeholder-color               | :root         | css color unit  | Select control placeholder color             |
+| --${PREFIX_BS}input-border-radius                   | :root         | css length unit | Select control border radius                 |
 | --${PREFIX_BS}form-text-padding                     | .form-text    | css length unit | Hint padding                                 |
 | --${PREFIX_BS}form-text-gap                         | .form-text    | css length unit | Space between hint elements                  |
-| --${PREFIX_BS}form-text-color                       | .form-text    | css color unit  | Hint color                                   |
+| --${PREFIX_BS}form-text-color                       | :root         | css color unit  | Hint color                                   |
 | --${PREFIX_BS}form-control-text-align               | .form-control | css text align  | Input text align                             |
 | --${PREFIX_BS}select-gap                            | .d-select     | css length unit | Space between layout elements                |
 | --${PREFIX_BS}select-menu-shadow                    | .d-select     | css shadow      | Input menu shadow                            |

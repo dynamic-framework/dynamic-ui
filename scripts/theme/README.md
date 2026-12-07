@@ -251,7 +251,7 @@ cosas que no hereda solas.
 `--bs-body-color: rgb(var(--bs-body-color-rgb))` en `:root`, así que ese valor
 queda resuelto **con el triplete del raíz** y se hereda ya calculado. Una zona
 que sólo cambie `--bs-body-color-rgb` no lo mueve: todo lo que lea
-`var(--bs-body-color)` —`.form-control`, `.modal`, `.text-body-secondary`—
+`var(--bs-body-color)` —`.card`, `.modal`, `.text-body-secondary`—
 seguirá pintando el color del tema claro. Lo mismo pasa con
 `--bs-secondary-bg`, que pinta `.popover-header`, o con `--bs-link-color`, que
 lee `.btn-link`.
@@ -328,10 +328,13 @@ selector.
 
 **Cuidado con el efecto en las superficies claras.** Declarar el wrapper cambia
 el color heredado de *todo* el subárbol, incluidos los componentes que llevan su
-propio fondo claro: un `.form-control` dentro de una zona oscura pasa a texto
-blanco sobre fondo blanco. Esos componentes necesitan su propio bloque en
+propio fondo claro: una `.card` dentro de una zona oscura pasa a texto blanco
+sobre fondo blanco. Esos componentes necesitan su propio bloque en
 `zones.<nombre>.components` devolviéndoles un color legible —es exactamente para
-lo que está esa sección—. El validador los mide: lleva en su tabla de pares
+lo que está esa sección—. Los campos de formulario son la excepción: desde
+#1276 leen `--bs-input-bg` y `--bs-input-color`, que el raíz resuelve, así que
+una zona que no los declare los deja como en el tema claro; para oscurecerlos
+hay que mover las dos caras, y en `vars` de la zona, sin bloque de componente. El validador los mide: lleva en su tabla de pares
 horneados los componentes de la librería que no siguen a la zona, y los comprueba
 dentro de cada una. Lo que no alcanza es un componente que el theme repinta por su
 cuenta con una propiedad que no es una variable —un `color:` o un
@@ -670,28 +673,30 @@ valor al que cae cuando nadie la toca.
 | `.btn-<role>` sin bloque propio, sólo en reposo | `--bs-btn-<role>-color` | `--bs-btn-<role>-bg` |
 | `.btn-outline-<role>` sin bloque propio, en reposo (sin `light` ni `dark`) | `--bs-btn-outline-<role>-color` | la superficie del contexto: el contorno no pinta fondo |
 | `.card` | `--bs-body-color` | `--bs-card-bg` (→ `var(--bs-white)` en `.card`) |
-| `.form-control` | `--bs-body-color` | `--bs-white` (el fondo lo escribe la librería en el propio selector) |
-| `.form-select` | `--bs-body-color` | `--bs-white` |
+| `.form-control` | `--bs-input-color` (→ `var(--bs-body-color)` en `:root`) | `--bs-input-bg` (→ `var(--bs-white)` en `:root`) |
+| `.form-select` | `--bs-input-color` | `--bs-input-bg` |
 | `.form-label` | `--bs-label-color` (→ `var(--bs-gray-700)` en `:root`) | `--bs-body-bg` |
 | `.form-check-label` | `--bs-label-color` | `--bs-body-bg` |
-| `.form-text` | `--bs-gray-500` (el token global, no una variable suya) | `--bs-body-bg` |
+| `.form-text` | `--bs-form-text-color` (→ `var(--bs-gray-500)` en `:root`) | `--bs-body-bg` |
 | `.nav-link` | `--bs-nav-link-color` (→ `var(--bs-gray-900)` en `.nav`) | `--bs-body-bg` |
 | `.text-body-secondary` | `--bs-secondary-color` (→ calculado en `:root`) | `--bs-body-bg` |
 
 Los de esta segunda mitad son los que una zona rompe sin declarar nada, y se
 arreglan en dos sitios distintos según de dónde salga el color:
 
-- Los que **traen su propio fondo** —`.card`, `.form-control`, `.form-select`—
-  heredan el texto de la zona pero no su superficie. Hay que bajar el fondo
-  (`--bs-card-bg`) o devolverle al componente un texto legible
-  (`--bs-body-color` sobre `.form-control`), y en el bloque del componente: el
-  fondo de los campos no sale de ninguna variable que el theme pueda mover.
-- Los que **leen un alias ya resuelto en `:root`** —`.form-label`,
-  `.form-check-label`, `.text-body-secondary`— se arreglan declarando el alias
-  en el bloque de la zona, que sí se hereda.
-- `.form-text` y `.nav-link` leen algo que la librería fija fuera de su alcance:
-  un token global (`--bs-gray-500`) y una variable declarada en `.nav`. El
-  arreglo va en el bloque del componente, y el aviso lo dice en cada caso.
+- Los que **traen su propio fondo** —`.card`— heredan el texto de la zona pero
+  no su superficie. Hay que bajar el fondo (`--bs-card-bg`) en el bloque del
+  componente: la librería lo fija en el propio selector y ahí no llega lo que
+  declare la zona.
+- Los que **leen un alias ya resuelto en `:root`** —`.form-control`,
+  `.form-select`, `.form-label`, `.form-check-label`, `.form-text`,
+  `.text-body-secondary`— se arreglan declarando el alias en el bloque de la
+  zona, que sí se hereda. Los dos campos resuelven las dos caras en `:root`, así
+  que una zona que no los toque los deja legibles; sólo se reportan si mueve una
+  y se deja la otra.
+- `.nav-link` lee una variable que la librería declara en `.nav`, fuera del
+  alcance de la zona: su arreglo va en el bloque del componente, y el aviso lo
+  dice.
 
 El contorno en reposo se mide para todos los roles, los toque el theme o no: una
 zona que oscurece la superficie lo deja ilegible sin declarar nada del role.
