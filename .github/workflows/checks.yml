@@ -1,7 +1,8 @@
 name: Checks
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize]
+    # Sin edited: cambiar título o descripción no cambia el código.
+    types: [opened, reopened, synchronize]
     branches:
       - master
       - develop
@@ -12,8 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -46,8 +45,18 @@ jobs:
           ' "$RUNNER_TEMP/pack.json"
       - name: Check known-tokens.json
         # theme-expand y theme-validate leen este inventario: tiene que tener los
-        # mismos tokens que el CSS que acaba de compilarse. No compara la versión.
+        # mismos tokens y la misma versión que el CSS que acaba de compilarse.
         run: node scripts/theme/build-known-tokens.mjs --check
+      - name: Check compiled CSS custom properties
+        # Nombres mal formados (--bs-bs-, --bs---) que Sass interpola sin
+        # quejarse y stylelint no ve: el var() cae a su respaldo o deja la
+        # declaración inválida. Ver #1117.
+        run: npm run validate:css-vars
+      - name: Check SVG data URIs
+        # Un SVG servido como imagen no hereda las custom properties de la
+        # página: un var() dentro del data URI se queda sin valor y la
+        # propiedad cae a su valor inicial, sin ningún error visible.
+        run: npm run check:svg-vars
       - name: Validate api.json
         # El build genera registry/api.json; el schema se genera aquí.
         run: |
@@ -58,8 +67,6 @@ jobs:
           npm run eslint
           npm run stylelint
           npm run stylelint:compat
-      - name: Validate PR commits
-        run: npx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
       - name: Test packages
         run: npm run test
       - name: Test accessibility

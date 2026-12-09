@@ -33,7 +33,7 @@ bower_components
 build/Release
 
 # Dependency directories
-node_modules/
+node_modules
 jspm_packages/
 
 # TypeScript v1 declaration files
@@ -64,8 +64,9 @@ typings/
 .DS_Store
 
 .idea
-CLAUDE.md
-.claude/
+.claude/*
+!.claude/skills/
+CLAUDE.local.md
 
 dist
 dist-transpiled
@@ -73,7 +74,8 @@ dist-transpiled
 .jest-cache
 .developers
 
-AGENTS.md
+/development/_reports/
+/development/local-environment.md
 
 scripts/a11y-reports*
 /registry/

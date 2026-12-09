@@ -3,7 +3,7 @@
   "sideEffects": [
     "*.css"
   ],
-  "version": "2.12.1",
+  "version": "2.13.0",
   "description": "React Dynamic Framework",
   "license": "https://github.com/dynamic-framework/dynamic-ui/blob/master/LICENSE.md",
   "repository": {
@@ -69,8 +69,10 @@
     "validate:registry": "node scripts/validate-registry.mjs",
     "generate:token-overrides": "node scripts/generate-token-overrides.mjs && node scripts/generate-token-overrides-schema.mjs",
     "validate:token-overrides": "node scripts/validate-token-overrides.mjs",
+    "validate:css-vars": "node scripts/check-css-vars.mjs",
     "theme:expand": "node scripts/theme/theme-expand.mjs",
     "theme:validate": "node scripts/theme/theme-validate.mjs",
+    "theme:diff": "node scripts/theme/theme-diff.mjs",
     "theme:preview": "vite scripts/theme --port 4173 --open /preview/",
     "eslint": "npm run eslint:src && npm run eslint:stories && npm run eslint:test",
     "eslint:src": "eslint 'src/**/*.ts' 'src/**/*.tsx' --ignore-pattern '**/*.spec.tsx'",
@@ -78,7 +80,7 @@
     "eslint:test": "eslint src/**/*.spec.tsx",
     "stylelint": "stylelint '**/*.css' '**/*.scss' --rd",
     "stylelint:compat": "stylelint dist/css/dynamic-ui.min.css --config .stylelintrc.compat.json --ignore-path .stylelintignore.compat",
-    "postversion": "npm run build:scss",
+    "postversion": "npm run build:scss && npm run build:known-tokens",
     "prepack": "npm run build:known-tokens",
     "publish:cdn": "npm run publish:cdn-version && npm run publish:cdn-latest",
     "publish:cdn-version": "node scripts/publish-cdn.js",
@@ -90,7 +92,8 @@
     "commitlint": "commitlint --edit",
     "verify": "node scripts/verify.js",
     "axe": "npx tsx scripts/generate-a11y-report.ts",
-    "axe:browser": "npx tsx scripts/generate-a11y-browser-warnings.ts"
+    "axe:browser": "npx tsx scripts/generate-a11y-browser-warnings.ts",
+    "check:svg-vars": "node scripts/svg-vars.mjs"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -110,6 +113,7 @@
     "scripts/theme/theme-validate.mjs",
     "scripts/theme/theme-tokens.mjs",
     "scripts/theme/known-tokens.json",
+    "scripts/theme/themes/theme-ejemplo-zonas.json",
     "scripts/theme/README.md"
   ],
   "dependencies": {
@@ -173,12 +177,13 @@
     "formik": "~2.4.8",
     "framer-motion": "^12.23.24",
     "husky": "~9.1.7",
-    "i18next": "~25.6.1",
+    "i18next": "~26.7.2",
     "jest": "^30.3.0",
     "jest-axe": "^10.0.0",
     "jest-environment-jsdom": "^30.3.0",
     "lint-staged": "^15.2.10",
     "playwright": "1.61.1",
+    "postcss": "~8.5.32",
     "postcss-cli": "~10.1.0",
     "react": "~19.2.1",
     "react-docgen-typescript": "^2.4.0",
@@ -203,10 +208,28 @@
   },
   "peerDependencies": {
     "framer-motion": ">=12 <13",
-    "i18next": ">=25 <26",
+    "i18next": ">=25 <27",
     "react": ">=18 <20",
     "react-dom": ">=18 <20",
     "react-hot-toast": ">=2 <3",
     "react-i18next": ">=16 <17"
+  },
+  "overrides": {
+    "@jest/reporters": {
+      "glob": "^14.0.6"
+    },
+    "jest-config": {
+      "glob": "^14.0.6"
+    },
+    "jest-runtime": {
+      "glob": "^14.0.6"
+    },
+    "@joshwooding/vite-plugin-react-docgen-typescript": {
+      "glob": "^14.0.6"
+    },
+    "test-exclude": {
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.9"
+    }
   }
 }

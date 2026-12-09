@@ -24,6 +24,7 @@ import {
   buildContexts,
   cascadeSet,
   contrast,
+  holdsBareTriplet,
   inheritsParent,
   isRootPrelude,
   libraryWrapper,
@@ -38,6 +39,10 @@ import {
   zoneFromPrelude,
   zoneSelector,
 } from './theme-tokens.mjs';
+
+// Contraste máximo entre dos superficies para tratarlas como la misma: un
+// blanco roto contra el blanco da ~1.05, una zona oscura contra él pasa de 10.
+const SAME_SURFACE_MAX = 1.5;
 
 // -- Lectura del CSS --------------------------------------------------------
 
@@ -76,13 +81,13 @@ export function readCss(css) {
     const value = important ? match[2].replace(/\s*!\s*important$/i, '') : match[2];
     const entry = { value, line: endLine, ...(important && { important }) };
 
-    if (inWideMedia()) {
-      cascadeSet(wide, match[1], entry);
+    const block = currentBlock();
+    if (inAnyMedia()) {
+      if (block) cascadeSet(block.mediaDecls, match[1], entry); // Solo para R1d.
+      if (inWideMedia()) cascadeSet(wide, match[1], entry);
       return;
     }
-    if (inAnyMedia()) return;
 
-    const block = currentBlock();
     if (block) cascadeSet(block.decls, match[1], entry);
     if (block && block.isRoot) cascadeSet(root, match[1], entry);
   };
@@ -101,6 +106,7 @@ export function readCss(css) {
           isRoot: isRootPrelude(prelude),
           zone: zoneFromPrelude(prelude),
           decls: new Map(),
+          mediaDecls: new Map(),
           line,
         };
         blocks.push(block);
@@ -199,7 +205,14 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
   const warn = (rule, message, line = null) => warnings.push({ rule, message, line });
   const note = (rule, message, line = null) => notes.push({ rule, message, line });
 
-  if (root.size === 0 && wide.size === 0) {
+  // Una hoja de sólo zonas es legítima: quien mantiene un theme puede añadir
+  // una zona en un archivo aparte sin repetir el bloque raíz. Se mide contra
+  // los valores por defecto de la librería, igual que una zona de un theme
+  // completo que no redefine esas variables en `:root`: `resolve` cae a
+  // `libraryRootValue` cuando el raíz no la declara. Por eso la condición mira
+  // todos los bloques y no sólo el raíz.
+  const declaresBs = (decls) => [...decls.keys()].some((name) => name.startsWith('--bs-'));
+  if (!declaresBs(wide) && !blocks.some((block) => declaresBs(block.decls))) {
     fail('vacio', 'El archivo no declara ninguna custom property --bs-*.');
     return { errors, warnings, notes };
   }
@@ -234,6 +247,34 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
     }
   }
 
+  // R1d — una variable sin -rgb se consume como color: un triplete ahí no se
+  // pinta. En el raíz, R2 y R4 ya cubren el wrapper y --bs-border-color.
+  const unwrapped = new Set();
+  const isUnwrapped = (name, value) => name.startsWith('--bs-') && !name.endsWith('-rgb')
+    && holdsBareTriplet(value);
+  for (const block of blocks) {
+    const where = block.isRoot ? '' : ` en "${block.prelude.replace(/\s+/g, ' ')}"`;
+    const failUnwrapped = (name, value, line) => fail(
+      'triplete-sin-envolver',
+      `${name}${where}: "${value}" deja un triplete en una variable de color. Las variables `
+      + 'que no terminan en -rgb se consumen como color completo, así que aquí el navegador '
+      + 'recibe "R, G, B", descarta la propiedad y el elemento hereda el color del padre. '
+      + 'Envuelve el triplete: rgb(var(--bs-…-rgb)), o apunta al wrapper var(--bs-…).',
+      line,
+    );
+    for (const [name, { value, line }] of block.decls) {
+      if (!isUnwrapped(name, value)) continue;
+      unwrapped.add(name);
+      if (block.isRoot && wrapperName(name)) continue;
+      if (block.isRoot && name === '--bs-border-color' && parseTriplet(value)) continue;
+      failUnwrapped(name, value, line);
+    }
+    // R2 y R4 no miran @media: aquí no hay excepciones.
+    for (const [name, { value, line }] of block.mediaDecls) {
+      if (isUnwrapped(name, value)) failUnwrapped(name, value, line);
+    }
+  }
+
   /**
    * ¿Ya explicó R1 por qué no se puede medir este par? Es así cuando lo que
    * falla es una variable -rgb mal escrita en el raíz o en la zona: avisar
@@ -241,6 +282,7 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
    * Una declarada en el bloque de un componente no la revisa R1, y se avisa.
    */
   const explainedByR1 = (ctx, element, ...sides) => sides.some((side) => {
+    if (side.unwrapped) return unwrapped.has(side.unwrapped); // R1d
     const name = side.invalidFormat;
     if (!name || element?.has(name)) return false;
     // La declaración que ve el contexto: la de la zona o, si no la tiene, la
@@ -511,17 +553,42 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
     }
   }
 
-  // Un theme puede corregir el par de un botón redefiniendo su color de texto en
-  // un bloque propio (`.btn-<role> { --bs-btn-color: … }`). Cuando lo hace, el
-  // par horneado ya no es el que se ve y lo mide la regla de botones.
-  const overriddenButtons = new Set(
-    blocks
-      .filter((block) => !block.isRoot && block.decls.has('--bs-btn-color'))
-      .flatMap((block) => splitSelectorList(block.prelude))
-      .map((part) => part.trim().replace(/^\[data-bs-theme=["']?[\w-]+["']?\]\s*/, ''))
-      .map((sel) => sel.match(new RegExp(`^\\.btn-(?:outline-)?(${ROLES.join('|')})$`))?.[1])
-      .filter(Boolean),
-  );
+  // Las dos variables que gobiernan cada estado de un botón, en el orden en que
+  // R10 arma sus casos: reposo, hover y active.
+  const BUTTON_STATE_VARS = [
+    ['--bs-btn-color', '--bs-btn-bg'],
+    ['--bs-btn-hover-color', '--bs-btn-hover-bg'],
+    ['--bs-btn-active-color', '--bs-btn-active-bg'],
+  ];
+
+  // Un bloque de botón que toque cualquiera de esas variables lleva ese botón a
+  // R10, que mide también el reposo: en los contextos donde R10 lo mide, el par
+  // horneado del mismo botón no se mide aparte. Un bloque global los cubre
+  // todos; uno de zona, sólo esa zona.
+  //
+  // La cuenta va por variante, no por role: `.btn-primary` y
+  // `.btn-outline-primary` son dos botones distintos con dos pares distintos, y
+  // un bloque sobre uno no lleva el otro a R10. Compartir la clave haría las dos
+  // cosas mal a la vez —callar el contorno porque el theme declaró el sólido, y
+  // reportarlo dos veces cuando declara el contorno—, así que la clave es el
+  // selector de la variante, el mismo `component` que lleva el par.
+  const BUTTON_VARIANT = new RegExp(`^\\.btn-(outline-)?(${ROLES.join('|')})$`);
+  const overriddenButtons = new Map();
+  for (const block of blocks) {
+    if (block.isRoot) continue;
+    if (!BUTTON_STATE_VARS.flat().some((variable) => block.decls.has(variable))) continue;
+    for (const { zone, bare } of alternatives(block)) {
+      const variant = bare.trim().match(BUTTON_VARIANT);
+      if (!variant) continue;
+      const component = `.btn-${variant[1] ?? ''}${variant[2]}`;
+      if (!overriddenButtons.has(component)) overriddenButtons.set(component, new Set());
+      overriddenButtons.get(component).add(zone ?? '*');
+    }
+  }
+  const measuredByR10 = (component, ctx) => {
+    const zones = overriddenButtons.get(component);
+    return Boolean(zones && (zones.has('*') || (ctx.zone && zones.has(ctx.zone))));
+  };
 
   // Contextos en los que se mide un componente y también los pares horneados:
   // el bloque raíz y, además, cada zona declarada en el archivo. Un
@@ -538,14 +605,23 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
    * la variable en cuestión: ahí manda el específico y medir el global sería
    * reportar algo que nunca se ve.
    */
-  const contextsFor = (zone, bare, variable) => {
+  const redefinedInZone = (zoneName, bare, variable) => blocks.some(
+    (other) => other.decls.has(variable)
+      && alternatives(other).some((alt) => alt.zone === zoneName
+        && normalizeSelector(alt.bare) === normalizeSelector(bare)),
+  );
+
+  const contextsFor = (zone, bare, variables) => {
     if (zone) return contexts.filter((ctx) => ctx.zone === zone);
+    const declared = [variables].flat();
     return contexts.filter((ctx) => {
       if (!ctx.zone) return true;
-      const overridden = blocks.some((other) => other.decls.has(variable)
-        && alternatives(other).some((alt) => alt.zone === ctx.zone
-          && normalizeSelector(alt.bare) === normalizeSelector(bare)));
-      return !overridden;
+      // El bloque global deja de verse en la zona en cuanto ésta tiene su
+      // propio bloque para el mismo selector que toque alguna de estas
+      // variables: los dos medirían el mismo par, porque los dos leen la capa
+      // ya fundida del elemento, y el hallazgo saldría dos veces. Manda el
+      // específico.
+      return !declared.some((variable) => redefinedInZone(ctx.zone, bare, variable));
     });
   };
 
@@ -569,6 +645,15 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
       // Un texto transparente no se ve, sea cual sea el fondo.
       if (!background) return { rgb: null, reason: `${name} es transparente: el texto no se ve`, variable: name };
       return { ...ctx.lookup('--bs-body-bg-rgb'), name: '--bs-body-bg-rgb', variable: name };
+    }
+    // No se pinta: no hay par que medir.
+    if (resolved.unwrappedIn) {
+      return {
+        rgb: null,
+        reason: `${resolved.unwrappedIn} vale un triplete sin envolver en rgb(), que no es un color`,
+        unwrapped: resolved.unwrappedIn,
+        variable: name,
+      };
     }
     return { ...resolved, name: describe(name, resolved), variable: name };
   };
@@ -636,29 +721,21 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
     }
   }
 
-  // R9 — zona pegada al selector. `[data-bs-theme="x"].btn-primary` pone la
-  // zona en el mismo elemento que el componente, y entonces lo que declara la
-  // zona compite en la cascada con lo que se declara sobre él. El validador no
-  // modela ese caso: lo mide como si la zona fuera un ancestro
-  // (`[data-bs-theme="x"] .btn-primary`) y lo avisa para que se revise.
-  for (const block of blocks) {
-    for (const alt of alternatives(block)) {
-      if (!alt.sameElement) continue;
-      warn(
-        'zona-pegada',
-        `${zoneSelector(alt.zone)}${alt.bare}: el prefijo de zona va pegado al selector, así que `
-        + 'la zona está en el mismo elemento que el componente. El validador lo mide como si la '
-        + `zona fuera un ancestro (${zoneSelector(alt.zone)} ${alt.bare}); revisa este caso en la preview.`,
-        block.line,
-      );
-    }
-  }
+  // Las variables genéricas cuya presencia en un bloque de botón dispara R10.
+  // R13 las consulta para no medir dos veces el mismo botón con contorno.
+  const R10_BUTTON_VARS = [
+    '--bs-btn-color', '--bs-btn-bg',
+    '--bs-btn-hover-color', '--bs-btn-hover-bg',
+    '--bs-btn-active-color', '--bs-btn-active-bg',
+  ];
 
   // R10 — botones que el theme redefine por selector. Bootstrap resuelve el
   // color de texto de `.btn-<role>` con color-contrast() en Sass, así que el
   // par real es el que quede después de estos overrides, no el que la librería
-  // calculó. `.btn-outline-<role>` se mide en reposo, en hover y en active, cada
-  // uno con su texto y sobre el fondo que de verdad se pinta.
+  // calculó. Sólido y con contorno se miden en reposo, en hover y en active,
+  // cada uno con su texto y sobre el fondo que de verdad se pinta: un bloque
+  // que sólo aclara el fondo de reposo y oscurece el texto deja los otros dos
+  // estados con el texto oscuro sobre el relleno oscuro de la librería.
   const BUTTON_SELECTOR = new RegExp(`^\\.btn-(outline-)?(${ROLES.join('|')})$`);
   for (const block of blocks) {
     const fgDecl = block.decls.get('--bs-btn-color');
@@ -675,7 +752,7 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
       const outline = Boolean(match[1]);
       const role = match[2];
 
-      for (const ctx of contextsFor(altZone, part, fgDecl ? '--bs-btn-color' : '--bs-btn-bg')) {
+      for (const ctx of contextsFor(altZone, part, BUTTON_STATE_VARS.flat())) {
         // Lo que se declara sobre el botón dentro de este contexto: lo que pone
         // la librería en `.btn-<role>` y los bloques del theme, globales y de
         // la zona, para el mismo selector.
@@ -683,20 +760,23 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
         const label = `${part.trim()}${inContext(ctx)}`;
 
         /*
-         * Un botón sólido enseña un único par: su texto sobre el fondo del role.
-         * Uno con contorno enseña tres, uno por estado, y en Dynamic no se
-         * rellena en ninguno: la librería no declara --bs-btn-hover-bg ni
-         * --bs-btn-active-bg en `.btn-outline-<role>`, así que
-         * `background-color: var(--bs-btn-hover-bg)` queda transparente y lo
-         * que se ve detrás es la superficie del contexto. Sólo hay relleno si
-         * el theme declara esas variables, sobre el botón o en un ancestro
-         * (la zona o el raíz), y entonces se mide contra ellas. El texto de
-         * cada estado es el que declara la librería en el botón
+         * Cada botón enseña tres pares, uno por estado. En el sólido los tres
+         * rellenos los pinta la librería (`--bs-btn-<role>-{hover,active}-bg`,
+         * los pasos 600 y 700 del role), así que se miden siempre: el theme
+         * declara lo que quiera pisar y el resto sale de ahí.
+         * En el de contorno, el relleno de hover y
+         * de active sale de `--bs-btn-outline-<role>-{hover,active}-bg`, que la
+         * librería cablea en `.btn-outline-<role>` y deja transparentes: si
+         * nadie los declara, lo que se ve detrás es la superficie del contexto
+         * y contra eso mide measureSide. Un theme que los declare, en el raíz,
+         * en la zona o sobre el botón, pinta ese relleno y se mide contra él.
+         * El texto de cada estado es el que declara la librería en el botón
          * (`--bs-btn-outline-<role>-hover-color`…), salvo que el theme lo pise.
          */
         const surface = () => measureSide(ctx, element, '--bs-body-bg-rgb', { background: true });
-        // El relleno puede venir del botón o heredado de un ancestro: la zona o
-        // el raíz, que llega a la zona ya calculado.
+        // El relleno sale del token que cablea la librería en el botón, o de lo
+        // que declare un ancestro: la zona o el raíz, que llega a la zona ya
+        // calculado. Si vale `transparent`, measureSide cae a la superficie.
         const fill = (variable) => (element.has(variable) || ctx.own.has(variable) || root.has(variable)
           ? measureSide(ctx, element, variable, { background: true })
           : surface());
@@ -707,21 +787,21 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
         const cases = outline
           ? [
             {
-              estado: 'en reposo',
+              stateLabel: 'en reposo',
               decl: fgDecl ?? bgDecl,
               fg: measureSide(ctx, element, '--bs-btn-color'),
               bg: surface(),
               themeFg: fromTheme('--bs-btn-color'),
             },
             {
-              estado: 'en hover',
+              stateLabel: 'en hover',
               decl: hoverDecl ?? hoverBgDecl ?? fgDecl,
               fg: measureSide(ctx, element, '--bs-btn-hover-color'),
               bg: fill('--bs-btn-hover-bg'),
               themeFg: fromTheme('--bs-btn-hover-color'),
             },
             {
-              estado: 'en active',
+              stateLabel: 'en active',
               decl: activeDecl ?? activeBgDecl ?? fgDecl,
               fg: measureSide(ctx, element, '--bs-btn-active-color'),
               bg: fill('--bs-btn-active-bg'),
@@ -730,17 +810,31 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
           ]
           : [
             {
-              estado: null,
+              stateLabel: null,
               decl: fgDecl ?? bgDecl,
               fg: measureSide(ctx, element, '--bs-btn-color'),
               bg: measureSide(ctx, element, '--bs-btn-bg', { background: true }),
               themeFg: Boolean(fgDecl),
             },
+            {
+              stateLabel: 'en hover',
+              decl: hoverDecl ?? hoverBgDecl ?? fgDecl ?? bgDecl,
+              fg: measureSide(ctx, element, '--bs-btn-hover-color'),
+              bg: measureSide(ctx, element, '--bs-btn-hover-bg', { background: true }),
+              themeFg: fromTheme('--bs-btn-hover-color'),
+            },
+            {
+              stateLabel: 'en active',
+              decl: activeDecl ?? activeBgDecl ?? fgDecl ?? bgDecl,
+              fg: measureSide(ctx, element, '--bs-btn-active-color'),
+              bg: measureSide(ctx, element, '--bs-btn-active-bg', { background: true }),
+              themeFg: fromTheme('--bs-btn-active-color'),
+            },
           ];
 
-        for (const caso of cases) {
-          const where = caso.estado ? `${label}, ${caso.estado}` : label;
-          const { fg, bg } = caso;
+        for (const buttonCase of cases) {
+          const where = buttonCase.stateLabel ? `${label}, ${buttonCase.stateLabel}` : label;
+          const { fg, bg } = buttonCase;
           noteLiteral(element, fg, `${where} color de texto`);
           noteLiteral(element, bg, `${where} fondo`);
           if (!fg.rgb || !bg.rgb) {
@@ -748,7 +842,7 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
             warn(
               'contraste-irresoluble',
               `No se pudo medir "${where}": ${fg.reason ?? bg.reason}.`,
-              caso.decl?.line ?? null,
+              buttonCase.decl?.line ?? null,
             );
             continue;
           }
@@ -762,47 +856,77 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
               ? `El botón se declara una sola vez, pero dentro de la zona "${ctx.zone}" alguna de `
                 + 'las variables de las que depende vale otra cosa. Dale a la zona su propio '
                 + `bloque \`${zoneSelector(ctx.zone)} ${part.trim()}\`.`
-              : (caso.themeFg
+              : (buttonCase.themeFg
                 ? 'El theme fija ese color de texto: o se aclara el fondo, o se oscurece el texto.'
                 : `El theme no lo fija, así que el botón conserva el que Bootstrap horneó `
                   + `para "${role}".`)),
-            caso.decl?.line ?? null,
+            buttonCase.decl?.line ?? null,
           );
         }
       }
     }
   }
 
-  /**
-   * ¿Lleva el compuesto la clase `.nav-pills` en su primer nivel? No cuentan la
-   * que va dentro de un argumento (`:not(.nav-pills)`), la de un atributo ni
-   * una clase más larga (`.nav-pills-extra`).
-   */
-  const hasPillsClass = (compound) => {
+  /** Dónde cierra el `[` o el `(` que abre en `start`. */
+  const closing = (text, start) => {
     let depth = 0;
     let quote = null;
-    let outer = '';
-    for (let i = 0; i < compound.length; i += 1) {
-      const char = compound[i];
-      // Lo escapado y lo que va entre comillas (`[data-label="].nav-pills"]`)
-      // no es selector.
+    for (let i = start; i < text.length; i += 1) {
+      const char = text[i];
       if (char === '\\') i += 1;
       else if (quote) quote = char === quote ? null : quote;
       else if (char === '"' || char === "'") quote = char;
-      else if (char === '(' || char === '[') depth += 1;
-      else if (char === ')' || char === ']') depth -= 1;
-      else if (depth === 0) outer += char;
+      else if (char === '[' || char === '(') depth += 1;
+      else if (char === ']' || char === ')') {
+        depth -= 1;
+        if (depth === 0) return i;
+      }
     }
-    return /\.nav-pills(?![\w-])/.test(outer);
+    return text.length - 1;
   };
 
   /**
-   * Elementos de una pastilla activa para un selector, del contenedor al
-   * enlace. Si el selector apunta al propio `.nav-pills` (o a uno cualificado,
-   * como `.sidebar .nav-pills`), es el mismo elemento. Si apunta a un
-   * descendiente (`.nav-pills .nav-link.active`), el enlace es una capa aparte
-   * que hereda del contenedor: lo que declara no cambia lo que `.nav-pills` ya
-   * resolvió.
+   * Las clases de primer nivel de un compuesto y si el compuesto es sólo eso:
+   * una sucesión de clases, sin tipo, id, atributo, estado, `:not()` ni nada
+   * escapado. `a.nav-link.active` no lo es —sólo alcanza a los enlaces que son
+   * `<a>`, y los pills de la librería son `<button>`—, y en
+   * `.nav-link\+featured.active` la clase de verdad no es `nav-link`.
+   *
+   * Las clases se recogen a mano y no con una expresión regular porque lo que
+   * va dentro de un argumento (`:not(.nav-pills)`) o de un atributo
+   * (`[data-label="].nav-pills"]`) no selecciona por sí mismo.
+   */
+  const readCompound = (compound) => {
+    const classes = [];
+    for (let i = 0; i < compound.length; i += 1) {
+      const char = compound[i];
+      if (char === '\\') i += 1;
+      else if (char === '[') i = closing(compound, i);
+      else if (char === '.' || char === ':') {
+        const start = i + (compound[i + 1] === ':' ? 2 : 1);
+        const name = /^[\w-]+/.exec(compound.slice(start))?.[0];
+        if (!name) continue;
+        let end = start + name.length - 1;
+        if (compound[end + 1] === '(') end = closing(compound, end + 1);
+if (char === '.' && compound[end + 1] !== '\\') classes.push(name);
+        i = end;
+      }
+    }
+    return { classes, plain: /^(?:\.[\w-]+)+$/.test(compound) };
+  };
+
+  /**
+   * ¿Lleva el compuesto la clase `.nav-pills` en su primer nivel? No cuenta una
+   * clase más larga (`.nav-pills-extra`).
+   */
+  const hasPillsClass = (compound) => readCompound(compound).classes.includes('nav-pills');
+
+  /**
+   * Elementos de un pill activo para un selector, del contenedor al enlace. Si
+   * el selector apunta al propio `.nav-pills` (o a uno cualificado, como
+   * `.sidebar .nav-pills`), es el mismo elemento. Si apunta a un descendiente
+   * (`.nav-pills .nav-link.active`), el enlace es una capa aparte que hereda
+   * del contenedor.
    */
   const pillElements = (selector) => {
     // Compuestos en las posiciones pares y combinadores en las impares, para
@@ -822,9 +946,81 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
     return groups;
   };
 
-  // R11 — pastilla activa de .nav-pills, en cada contexto donde se vea. Sin
-  // fondo propio, la pastilla activa usa el de la librería en `.nav-pills`:
+  /**
+   * El contenedor al que un selector le pinta el pill activo, o null si no se
+   * lo pinta a ninguno. Es el enlace activo escrito dentro de su contenedor:
+   * compuestos de la cadena de la barra (`.nav-item`, `.nav-link`, `.active`)
+   * unidos por descendiente o `>`, el último nombrando el enlace, y ninguno
+   * pidiendo nada más. Fuera de esa forma —un estado, un atributo, otro
+   * descendiente— saber a qué enlaces llega el bloque pide el HTML, que el
+   * validador no ve: no cuenta como corrección, y el par del contenedor se
+   * sigue midiendo sin él.
+   */
+  const PILL_CHAIN = ['nav-item', 'nav-link', 'active'];
+  const activeLinkOf = (selector) => {
+    const pieces = splitCompounds(normalizeSelector(selector));
+    const compounds = pieces.filter((_, i) => i % 2 === 0);
+    const groups = pillElements(selector);
+    if (groups.length < 2) return null;
+    const index = compounds.findLastIndex(hasPillsClass);
+    const path = compounds.slice(index + 1);
+    // Un `.nav-pills` dentro de otro es otro contenedor, no un enlace.
+    if (path.length === 0) return null;
+    const steps = path.map(readCompound);
+    if (pieces.slice(2 * index + 1).filter((_, i) => i % 2 === 0)
+      .some((piece) => !/^\s*>?\s*$/.test(piece))) return null;
+    if (!steps.every(({ classes, plain }) => plain && classes.length > 0
+      && classes.every((name) => PILL_CHAIN.includes(name)))) return null;
+    const { classes } = steps.at(-1);
+    const paints = classes.includes('nav-link') || (classes.length === 1 && classes[0] === 'active');
+    return paints ? groups.at(-2) : null;
+  };
+
+  // Los bloques del enlace activo, con el contenedor al que le pintan el pill.
+  // Los de zona entran por su selector sin prefijo; es `element()` quien
+  // descarta los de otra zona.
+  const activeLinks = [];
+  for (const block of blocks) {
+    for (const { bare } of alternatives(block)) {
+      if (isRootPrelude(bare)) continue;
+      const container = activeLinkOf(bare);
+      if (container) activeLinks.push({ container, selector: bare });
+    }
+  }
+
+  /**
+   * ¿Apunta el selector a algo de dentro del contenedor y no al contenedor
+   * mismo? `.nav-pills.outer .nav-pills` es otro contenedor; `.nav-pills
+   * .dropdown-menu`, un descendiente.
+   */
+  const insidePills = (selector) => {
+    const compounds = splitCompounds(normalizeSelector(selector)).filter((_, i) => i % 2 === 0);
+    return pillElements(selector).length > 1 && !hasPillsClass(compounds.at(-1));
+  };
+
+  /**
+   * ¿Alcanza un bloque del enlace a este contenedor? Sí cuando todos los
+   * selectores de contenedor que nombra casan también con él:
+   * `.nav-pills .nav-link.active` vale dentro de `.sidebar .nav-pills`, pero
+   * `.sidebar .nav-pills .nav-link.active` no toca al `.nav-pills` de fuera.
+   */
+  const reachesContainer = (link, container) => {
+    const matches = new Set(container.map(normalizeSelector));
+    return link.container.every((selector) => matches.has(normalizeSelector(selector)));
+  };
+
+  // R11 — pill activo de .nav-pills, en cada contexto donde se vea. Sin fondo
+  // propio, el pill activo usa el de la librería en `.nav-pills`:
   // var(--bs-gray-50).
+  //
+  // Se mide en el elemento que lo pinta, el enlace activo dentro del
+  // contenedor, con la capa del contenedor y la del enlace, y no en el bloque
+  // que declara la variable: un theme que rompe el par en `.nav-pills` y lo
+  // corrige en `.nav-pills .nav-link.active` no enseña ningún pill roto. Cada
+  // pill se mide una vez por contexto, aunque varios bloques declaren sobre él,
+  // y lo reporta el del enlace si lo hay: es quien lo pinta. Si no, el bloque
+  // cuyo texto gana la cascada en el elemento.
+  const pending = [];
   for (const block of blocks) {
     const fgDecl = block.decls.get('--bs-nav-pills-link-active-color');
     if (!fgDecl) continue;
@@ -832,101 +1028,190 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
     // zona: se mide por separado, con lo que se declara sobre él y no sobre las
     // otras.
     for (const { zone: altZone, bare: part, sameElement } of alternatives(block)) {
-      // `:root` no es una pastilla: lo que declara ahí lo pisa la librería en
+      // `:root` no es un pill: lo que declara ahí lo pisa la librería en
       // `.nav-pills`.
       if (isRootPrelude(part)) continue;
       const groups = pillElements(part);
+      const link = activeLinkOf(part);
+      // Un descendiente que no pinta ningún pill no se mide: lo que
+      // `.nav-pills .dropdown-menu` declare no lo lee ningún enlace activo.
+      if (!link && insidePills(part)) continue;
+      const container = link ?? groups.at(-1);
+      const layer = activeLinks
+        .filter((other) => reachesContainer(other, container))
+        .map((other) => other.selector);
+      const elements = [
+        ...(link ? groups.slice(0, -1) : groups),
+        ...(layer.length > 0 ? [[...new Set(layer)]] : []),
+      ];
+      const key = JSON.stringify([...new Set(container.map(normalizeSelector))].sort());
+      const selector = altZone ? `${zoneSelector(altZone)}${sameElement ? '' : ' '}${part}` : part;
       for (const ctx of contextsFor(altZone, part, '--bs-nav-pills-link-active-color')) {
-        const element = ctx.element(...groups);
-        const selector = altZone ? `${zoneSelector(altZone)}${sameElement ? '' : ' '}${part}` : part;
-        const where = `${selector}${block.zone ? '' : inContext(ctx)}`;
-        const fg = measureSide(ctx, element, '--bs-nav-pills-link-active-color');
-        const bg = measureSide(ctx, element, '--bs-nav-pills-link-active-bg', { background: true });
-        noteLiteral(element, fg, `${where} --bs-nav-pills-link-active-color`);
-        noteLiteral(element, bg, `${where} --bs-nav-pills-link-active-bg`);
-        if (!fg.rgb || !bg.rgb) {
-          if (explainedByR1(ctx, element, fg, bg)) continue;
-          warn(
-            'contraste-irresoluble',
-            `No se pudo medir la pastilla activa de "${where}": ${fg.reason ?? bg.reason}.`,
-            fgDecl.line,
-          );
-          continue;
-        }
-        const ratio = contrast(fg.rgb, bg.rgb);
-        if (ratio >= minContrast) continue;
-        fail(
-          'contraste-nav-pills',
-          `Pastilla activa en "${where}": ${ratio.toFixed(2)}:1 entre ${fg.name} y ${bg.name}, `
-          + `por debajo del ${minContrast}:1 de WCAG 2.x AA. La pastilla activa `
-          + 'es el único elemento de la barra que lleva fondo sólido: si su par no contrasta, '
-          + 'la opción seleccionada es la menos legible de todas.',
-          fgDecl.line,
-        );
+        pending.push({
+          ctx,
+          elements,
+          line: fgDecl.line,
+          rank: link ? 1 : 0,
+          key: `${ctx.zone ?? ''}|${key}`,
+          where: `${selector}${block.zone ? '' : inContext(ctx)}`,
+        });
       }
     }
   }
 
-  // R12 — zonas. Una zona reescribe la paleta de su subárbol, así que su par
-  // cuerpo/fondo hay que medirlo otra vez dentro de ella. Lo que la zona no
-  // declara vale lo que valía en el raíz, ya calculado: un texto del raíz que
+  const claims = new Map();
+  for (const { key, rank } of pending) claims.set(key, Math.max(claims.get(key) ?? 0, rank));
+  const measured = new Set();
+  for (const {
+    ctx, elements, key, rank, ...first
+  } of pending) {
+    // El pill, no el bloque: varios bloques declaran sobre el mismo y la
+    // medición es una sola.
+    if (rank < claims.get(key) || measured.has(key)) continue;
+    measured.add(key);
+    const element = ctx.element(...elements);
+    const winner = element.get('--bs-nav-pills-link-active-color');
+    const { where, line } = pending.find((other) => other.key === key && other.rank === rank
+      && winner?.source !== 'defecto' && other.line === winner?.line) ?? first;
+    const fg = measureSide(ctx, element, '--bs-nav-pills-link-active-color');
+    const bg = measureSide(ctx, element, '--bs-nav-pills-link-active-bg', { background: true });
+    noteLiteral(element, fg, `${where} --bs-nav-pills-link-active-color`);
+    noteLiteral(element, bg, `${where} --bs-nav-pills-link-active-bg`);
+    if (!fg.rgb || !bg.rgb) {
+      if (explainedByR1(ctx, element, fg, bg)) continue;
+      warn(
+        'contraste-irresoluble',
+        `No se pudo medir el pill activo de "${where}": ${fg.reason ?? bg.reason}.`,
+        line,
+      );
+      continue;
+    }
+    const ratio = contrast(fg.rgb, bg.rgb);
+    if (ratio < minContrast) {
+      fail(
+        'contraste-nav-pills',
+        `Pill activo en "${where}": ${ratio.toFixed(2)}:1 entre ${fg.name} y ${bg.name}, `
+        + `por debajo del ${minContrast}:1 de WCAG 2.x AA. El pill activo `
+        + 'es el único elemento de la barra que lleva fondo sólido: si su par no contrasta, '
+        + 'la opción seleccionada es la menos legible de todas.',
+        line,
+      );
+    }
+  }
+
+  /*
+   * Una zona que no mueve ninguno de los dos lados de un par lo deja exactamente
+   * como está en el raíz: mismo color, mismo ratio, misma línea. Reportarlo otra
+   * vez por cada zona multiplica la cuenta sin añadir un solo problema, y manda
+   * el arreglo al sitio equivocado —pide declarar algo dentro de la zona cuando
+   * lo que hay que tocar es el raíz—. Cada zona se compara con el raíz por lo
+   * que RESUELVE, no por lo que declara: una zona puede reescribir el token y
+   * llegar al mismo color, y eso tampoco es un hallazgo nuevo. Un lado que no
+   * se resuelve repite al raíz si falla por la misma razón.
+   */
+  const sameRgb = (a, b) => a && b && a.r === b.r && a.g === b.g && a.b === b.b;
+  const sameSide = (a, b) => (a.rgb ? sameRgb(a.rgb, b.rgb) : !b.rgb && a.reason === b.reason);
+  const repeatsRoot = (rootSides, fg, bg) => rootSides
+    && sameSide(fg, rootSides.fg) && sameSide(bg, rootSides.bg);
+  // Línea de un hallazgo de par: la primera de `names` que declara el contexto y,
+  // sólo en el raíz, la del token del que sale cada lado o donde falla su cadena
+  // (en una zona ese token puede resolverse en el raíz, no en la zona).
+  const pairLine = (ctx, names, sides = []) => [
+    ...names,
+    ...(ctx.zone ? [] : sides.map((side) => side.token ?? side.origin)),
+  ].map((name) => ctx.own.get(name)?.line).find((line) => line != null) ?? ctx.line;
+  const BODY_PAIR = ['--bs-body-color-rgb', '--bs-body-bg-rgb'];
+
+  // R12 — el par cuerpo/fondo de cada contexto. Una zona reescribe la paleta de
+  // su subárbol, así que hay que medirlo otra vez dentro de ella. Lo que la zona
+  // no declara vale lo que valía en el raíz, ya calculado: un texto del raíz que
   // apunta a un token no cambia porque la zona cambie el token.
-  for (const ctx of zoneContexts) {
+  //
+  // El raíz se mide igual que las zonas, y antes que ellas. Antes sólo se medían
+  // las zonas, así que un raíz con el par roto no se reportaba por sí mismo: lo
+  // delataba cada zona que lo heredaba, repetido y señalando el sitio
+  // equivocado. Midiéndolo aquí sale una vez, donde está el arreglo.
+  let rootBody = null;
+  for (const ctx of contexts) {
     const bg = ctx.lookup('--bs-body-bg-rgb');
     const fg = ctx.lookup('--bs-body-color-rgb');
-    const where = zoneSelector(ctx.zone);
+    const where = ctx.zone ? zoneSelector(ctx.zone) : ':root';
+
+    if (!ctx.zone) rootBody = { fg, bg };
+    // La zona que resuelve el mismo par que el raíz no añade nada: ya se
+    // reportó arriba, y el arreglo está allí.
+    else if (repeatsRoot(rootBody, fg, bg)) continue;
 
     if (!fg.rgb || !bg.rgb) {
       if (!explainedByR1(ctx, null, fg, bg)) {
         warn(
           'contraste-irresoluble',
-            `No se pudo medir el cuerpo de la zona "${ctx.zone}": ${fg.reason ?? bg.reason}.`,
-          ctx.line,
+          ctx.zone
+            ? `No se pudo medir el cuerpo de la zona "${ctx.zone}": ${fg.reason ?? bg.reason}.`
+            : `No se pudo medir el cuerpo del documento: ${fg.reason ?? bg.reason}.`,
+          pairLine(ctx, BODY_PAIR, [fg, bg]),
         );
       }
-    } else {
-      const ratio = contrast(fg.rgb, bg.rgb);
-      if (ratio < minContrast) {
-        fail(
-          'contraste-zona',
-          `Zona "${ctx.zone}": ${ratio.toFixed(2)}:1 entre --bs-body-color-rgb y `
-          + `--bs-body-bg-rgb, por debajo del ${minContrast}:1 de WCAG 2.x AA. Todo el texto `
-          + `de ${where} hereda este par, así que la zona entera queda ilegible, no un componente.`,
-          ctx.own.get('--bs-body-color-rgb')?.line ?? ctx.line,
-        );
-      }
+      continue;
     }
 
-    const linkDecl = ctx.own.get('--bs-link-color-rgb');
-    if (!linkDecl || !bg.rgb) continue;
+    const ratio = contrast(fg.rgb, bg.rgb);
+    if (ratio >= minContrast) continue;
+    fail(
+      ctx.zone ? 'contraste-zona' : 'contraste-cuerpo',
+      (ctx.zone ? `Zona "${ctx.zone}"` : 'El cuerpo del documento')
+      + `: ${ratio.toFixed(2)}:1 entre --bs-body-color-rgb y `
+      + `--bs-body-bg-rgb, por debajo del ${minContrast}:1 de WCAG 2.x AA. Todo el texto `
+      + `de ${where} hereda este par, así que ${ctx.zone ? 'la zona entera queda' : 'la página entera queda'} `
+      + 'ilegible, no un componente.',
+      pairLine(ctx, BODY_PAIR, [fg, bg]),
+    );
+  }
+
+  /*
+   * El enlace se mide declare el contexto su color o no. Lo que una zona hereda
+   * del raíz es un color ya resuelto contra la paleta clara, así que la zona que
+   * sólo oscurece el fondo lo deja igual: ése es justo el caso que hay que
+   * reportar. Condicionarlo a la declaración haría que la regla sólo revisara
+   * los themes que ya habían pensado en el enlace. Como el cuerpo, se mide
+   * primero en el raíz y una zona sólo lo reporta si cambia el enlace o el fondo.
+   */
+  let rootLink = null;
+  for (const ctx of contexts) {
+    const bg = ctx.lookup('--bs-body-bg-rgb');
+    // Un fondo sin resolver ya lo avisó el par del cuerpo.
+    if (!bg.rgb) continue;
     const link = ctx.lookup('--bs-link-color-rgb');
+    if (!ctx.zone) rootLink = { fg: link, bg };
+    else if (repeatsRoot(rootLink, link, bg)) continue;
+
+    const label = ctx.zone ? `de la zona "${ctx.zone}"` : 'del documento';
     if (!link.rgb) {
       if (explainedByR1(ctx, null, link)) continue;
       warn(
         'contraste-irresoluble',
-        `No se pudo medir el enlace de la zona "${ctx.zone}": ${link.reason}.`,
-        linkDecl.line,
+        `No se pudo medir el enlace ${label}: ${link.reason}.`,
+        pairLine(ctx, ['--bs-link-color-rgb'], [link]),
       );
       continue;
     }
     const ratio = contrast(link.rgb, bg.rgb);
     if (ratio >= minContrast) continue;
-    const detail = `Zona "${ctx.zone}": el enlace da ${ratio.toFixed(2)}:1 entre `
-      + `--bs-link-color-rgb y el fondo de la zona, bajo el ${minContrast}:1 de WCAG 2.x AA.`;
+    const rule = ctx.zone ? 'contraste-enlace-zona' : 'contraste-enlace';
+    const detail = (ctx.zone ? `Zona "${ctx.zone}"` : 'El documento')
+      + `: el enlace da ${ratio.toFixed(2)}:1 entre --bs-link-color-rgb y el fondo `
+      + `${ctx.zone ? 'de la zona' : 'del cuerpo'}, bajo el ${minContrast}:1 de WCAG 2.x AA.`;
+    const line = pairLine(ctx, ['--bs-link-color-rgb'], [link, bg]);
     if (ratio >= 3) {
       warn(
-        'contraste-enlace-zona',
+        rule,
         `${detail} Pasa el 3:1 de componente gráfico, así que el enlace se distingue del `
         + 'fondo, pero su texto no llega a AA. Revísalo con diseño antes de darlo por bueno.',
-        linkDecl.line,
+        line,
       );
       continue;
     }
-    fail(
-      'contraste-enlace-zona',
-      `${detail} Ni siquiera llega al 3:1 mínimo para distinguirse del fondo.`,
-      linkDecl.line,
-    );
+    fail(rule, `${detail} Ni siquiera llega al 3:1 mínimo para distinguirse del fondo.`, line);
   }
 
   // R13 — pares horneados. Son los que la librería resuelve por su cuenta y el
@@ -949,10 +1234,19 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
   // `--bs-gray-700`, `--bs-black`), y un theme o una zona que sólo cambia uno
   // de ellos lo mueve sin declarar nada del role.
   const isTextBg = (pair) => pair.component === `.text-bg-${pair.role}`;
+  // El contorno en reposo tampoco depende del role: una zona que oscurece la
+  // superficie lo deja ilegible sin que el theme declare nada de él.
+  const isOutlineRest = (pair) => pair.component === `.btn-outline-${pair.role}` && !pair.outline;
+  // Los pares de `.btn-outline-<role>` se generan para todos los roles; qué
+  // estado se mide y en qué contexto lo decide el bucle, que mira si el relleno
+  // está declarado donde se está midiendo.
   const bakedPairs = [
     ...BAKED_PAIRS,
-    ...pairRoles.flatMap((role) => bakedRolePairs(role).filter((pair) => !isTextBg(pair))),
+    ...pairRoles.flatMap((role) => bakedRolePairs(role)
+      .filter((pair) => !isTextBg(pair) && !pair.outline && !isOutlineRest(pair))),
     ...ROLES.flatMap((role) => bakedRolePairs(role).filter(isTextBg)),
+    ...ROLES.flatMap((role) => bakedRolePairs(role)
+      .filter((pair) => pair.outline || isOutlineRest(pair))),
   ];
 
   // El mismo par con la paleta por defecto, sin nada del theme: la referencia
@@ -960,10 +1254,13 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
   const [libraryContext] = buildContexts([], new Map());
 
   for (const pair of bakedPairs) {
+    // Lo que el raíz resolvió para este par, o null si allí no se midió. El
+    // raíz es el primer contexto, así que para cuando llega una zona ya está.
+    let rootSides = null;
     for (const ctx of contexts) {
       // Un botón con override propio no es un par horneado: lo mide R10, que
       // conoce el bloque concreto y el contexto en el que se ve.
-      if (pair.onlyWithoutOverride && overriddenButtons.has(pair.role)) continue;
+      if (pair.onlyWithoutOverride && measuredByR10(pair.component, ctx)) continue;
 
       // La capa del elemento reúne lo que se declara sobre los selectores del
       // componente (`.list-group` para una lista, `.alert-<role>` para una
@@ -971,9 +1268,37 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
       // Sin esto, un theme que arregla el par en un bloque de componente
       // seguiría apareciendo por debajo del umbral.
       const element = ctx.element(...pair.owners);
+      if (pair.outline) {
+        /*
+         * Un estado del botón con contorno sólo se mide si su relleno está
+         * declarado aquí: sobre el propio botón, en la zona que se está
+         * midiendo o en el raíz, que llega a la zona. Sin el token la variante
+         * lo deja transparente y se ve la superficie, que es lo que ya miden
+         * las demás reglas; declararlo en una zona no convierte en medible el
+         * botón intacto del raíz. Y se mira estado por estado, así que el
+         * relleno de hover no arrastra al active.
+         */
+        const fillDeclared = element.has(pair.fill) || ctx.own.has(pair.fill) || root.has(pair.fill);
+        if (!fillDeclared) continue;
+        /*
+         * Si el theme declara una variable genérica sobre el botón, lo mide
+         * R10, que conoce el bloque y el estado. La capa que se consulta es la
+         * del selector de la variante y no la del elemento, que funde también
+         * lo declarado sobre `.btn`: R10 sólo procesa `.btn-<role>` y
+         * `.btn-outline-<role>`, así que un bloque `.btn` compartido no mide
+         * este botón y no puede apagar el par. Vale por contexto, porque un
+         * bloque que sólo existe dentro de una zona no cubre el raíz.
+         */
+        const variantLayer = ctx.element([pair.component]);
+        if (R10_BUTTON_VARS.some(
+          (name) => variantLayer.has(name) && variantLayer.get(name).source !== 'defecto',
+        )) continue;
+      }
       const fg = measureSide(ctx, element, pair.fg.variable);
       const bg = measureSide(ctx, element, pair.bg.variable, { background: true });
-      const where = `${pair.component}${inContext(ctx)}`;
+      if (!ctx.zone) rootSides = { fg, bg };
+      else if (repeatsRoot(rootSides, fg, bg)) continue;
+      const where = `${pair.component}${inContext(ctx)}${pair.stateLabel ? `, ${pair.stateLabel}` : ''}`;
 
       if (!fg.rgb || !bg.rgb) {
         if (explainedByR1(ctx, element, fg, bg)) continue;
@@ -995,6 +1320,10 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
       const line = (fgEntry?.source === 'defecto' ? null : fgEntry?.line)
         ?? ctx.own.get(pair.fg.variable)?.line
         ?? root.get(pair.fg.variable)?.line
+        // Si el theme no declara el texto, la línea útil es la del relleno que
+        // sí declara: es lo que trajo el par por debajo del umbral.
+        ?? (pair.fill && (element.get(pair.fill)?.line
+          ?? ctx.own.get(pair.fill)?.line ?? root.get(pair.fill)?.line))
         ?? null;
 
       // Si el par ya está por debajo del umbral con la paleta por defecto y aquí
@@ -1002,8 +1331,24 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
       // es relativa porque estos pares se mueven unas décimas al cambiar el
       // color y esa diferencia no es información para nadie. Los pares no
       // corregibles se saltan esto: su aviso explica mejor qué hacer.
-      if (!pair.noCorregible && baseline !== null && baseline < minContrast
-        && ratio >= baseline * 0.9) {
+      //
+      // Un par sin fondo propio se mide contra la superficie del contexto. Si
+      // el contexto la movió —una zona oscura—, el par ya no es el de la
+      // librería aunque el número se parezca: lo introdujo el theme.
+      const sameSurface = !pair.quietWhenPreexisting
+        || (baseBg.rgb && contrast(bg.rgb, baseBg.rgb) < SAME_SURFACE_MAX);
+      if (!pair.notFixable && baseline !== null && baseline < minContrast
+        && ratio >= baseline * 0.9 && sameSurface) {
+        /*
+         * Algunos pares vienen de fábrica rozando el umbral: Dynamic pinta el
+         * contorno de success, warning y danger entre 4.19 y 4.36 sobre su
+         * propio fondo. Avisar de eso en cada theme no le dice nada a nadie —no
+         * lo introdujo— y, como --strict se tiñe con cualquier aviso, dejaría a
+         * la herramienta sin salida 0 posible. Se callan, pero sólo mientras
+         * sigan como estaban: sobre la misma superficie y sin empeorar de
+         * verdad. Si no, caen como error.
+         */
+        if (pair.quietWhenPreexisting) continue;
         warn(
           'contraste-preexistente',
           `"${where}": ${ratio.toFixed(2)}:1 entre ${fg.name} y ${bg.name}, bajo el `
@@ -1019,7 +1364,7 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
        * sería pedir un arreglo que no existe. Se avisa, se dice por qué, y la
        * salida del proceso no se tiñe por él.
        */
-      if (pair.noCorregible) {
+      if (pair.notFixable) {
         warn(
           'contraste-horneado',
           `"${where}": ${ratio.toFixed(2)}:1 entre ${fg.name} y ${bg.name}, por debajo del `
@@ -1033,7 +1378,12 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
         continue;
       }
 
-      const arreglo = `Declara ${pair.fg.variable}${ctx.zone ? ` dentro de la zona "${ctx.zone}"` : ''} `
+      // Un par puede traer su propia instrucción: la genérica —declarar el
+      // texto en el bloque de la zona— no sirve cuando la librería fija la
+      // variable en el selector del componente, porque lo del elemento gana
+      // sobre lo heredado y el arreglo no haría nada.
+      const fixText = pair.fix
+        ?? `Declara ${pair.fg.variable}${ctx.zone ? ` dentro de la zona "${ctx.zone}"` : ''} `
         + 'para que el componente deje de heredar el valor de la librería.';
 
       fail(
@@ -1042,7 +1392,7 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
         + `${minContrast}:1 que pide WCAG 2.x AA para texto normal`
         + (baseline !== null ? ` (con la paleta por defecto este par da ${baseline.toFixed(2)}:1)` : '')
         + `. Aquí ${pair.why}: es un par que la librería resuelve por su cuenta y que el `
-        + `rebrand no toca. ${arreglo}`,
+        + `rebrand no toca. ${fixText}`,
         line,
       );
     }
