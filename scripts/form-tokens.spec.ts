@@ -1,25 +1,12 @@
 /**
- * El cableado de los tokens del campo: #1276.
- *
- * Dos partes. La primera, que las variables Sass siguen siendo defaults de
- * build. La segunda, que los tokens que caen a otro se resuelven donde se
- * leen y no en `:root`, porque un alias declarado arriba se congela con el
- * valor del raíz y una zona ya no lo mueve.
- *
- * `stories/foundations/DesignTokens.mdx` promete que un bundle propio puede
- * fijar un token con una variable Sass antes de importar Dynamic. Desde #1276
- * el campo lee custom properties (`--bs-input-*`), y `:root` las declara desde
- * un `$input-X-value` aparte. Si ese `-value` ignorase el override, la mitad
- * de las reglas tomaría el literal por la variable Sass (`.form-control`,
- * `.d-select__control`) y la otra mitad el default de la librería por el
- * `var()` (`.input-group`, sus addons, el menú de DSelect): dos mitades del
- * mismo campo pintando distinto.
- *
- * Compilar Dynamic entero cuesta ~2s, así que los overrides van todos en la
- * misma pasada: son variables independientes y no se interfieren.
+ * El cableado de los tokens del campo (#1276): que una variable Sass siga
+ * siendo default de build, y que los tokens que caen a otro se resuelvan donde
+ * se leen y no en `:root`, que es donde un alias se congela con el valor del
+ * raíz. Los overrides van en una sola compilada: no se interfieren.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -30,18 +17,25 @@ function compileWith(overrides: Record<string, string>): string {
   const preamble = Object.entries(overrides)
     .map(([name, value]) => `${name}: ${value};`)
     .join('\n');
-  // El harness vive en la raíz del repo: `@import` resuelve relativo al
-  // archivo, y los load paths son los de `scripts/build-scss.js`.
-  const file = path.join(ROOT, `sass-overrides-${process.pid}-${Object.keys(overrides).length}.tmp.scss`);
+  // El harness vive fuera del repo para no dejar rastro en el working tree:
+  // `@import "src/style/dynamic-ui"` no resuelve relativo al archivo, sino por
+  // el load path de la raíz, y a su lado van los de `scripts/build-scss.js`.
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dynamic-ui-form-tokens-')), 'overrides.scss');
   fs.writeFileSync(file, `${preamble}\n@import "src/style/dynamic-ui";\n`, 'utf8');
   try {
     return execFileSync(
       process.execPath,
-      [SASS_ENTRY, '--no-source-map', '--load-path=./', '--load-path=src/style/', path.relative(ROOT, file)],
+      [
+        SASS_ENTRY,
+        '--no-source-map',
+        `--load-path=${ROOT}`,
+        `--load-path=${path.join(ROOT, 'src/style')}`,
+        file,
+      ],
       { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
     );
   } finally {
-    fs.rmSync(file, { force: true });
+    fs.rmSync(path.dirname(file), { force: true, recursive: true });
   }
 }
 
@@ -102,18 +96,14 @@ describe('un override Sass sigue fijando el token del campo (#1276)', () => {
     }, 120_000);
 
     it.each(CASES)('$sassVar llega a $token y $reader lo lee por var()', ({ token, value, reader }) => {
-      // El override viaja al bloque raíz, que es de donde lo toman las reglas.
       expect(rootValue(css, token)).toBe(value);
-      // Y la regla sigue leyendo la custom property: si horneara el literal,
-      // `.input-group` y sus addons se quedarían con el default de fábrica.
+      // Si la regla horneara el literal, `.input-group` y sus addons se
+      // quedarían con el default de fábrica.
       expect(rule(css, reader)).toContain(`var(${token})`);
       expect(rule(css, reader)).not.toContain(value);
     });
 
     it('el borde del campo suelto y el del grupo salen del mismo override', () => {
-      // El caso que motiva estos tests: `.form-control` emitía la variable
-      // Sass y `.input-group` la custom property, y con un `-value` que
-      // ignoraba el override los dos lados dejaban de coincidir.
       expect(rule(css, '.form-control')).toContain('solid var(--bs-input-border-color)');
       expect(rule(css, '.input-group')).toContain('solid var(--bs-input-border-color)');
     });
@@ -140,12 +130,8 @@ describe('un override Sass sigue fijando el token del campo (#1276)', () => {
       expect(rootValue(css, '--bs-form-text-color')).toBe('var(--bs-gray-500)');
     });
 
-    /*
-     * Una zona que mueve sólo `--bs-input-border-radius` tiene que mover los
-     * tres controles. Si `:root` declarase los tamaños apuntando al base, el
-     * alias se resolvería allí con el radio del raíz y `.form-control-sm`
-     * quedaría con una curva distinta de la del `.input-group` que lo rodea.
-     */
+    // Una zona que mueve sólo `--bs-input-border-radius` tiene que mover los
+    // tres controles: aliados en `:root` el sm quedaría con otra curva.
     it('los radios de tamaño caen al base donde se leen, no en el raíz', () => {
       expect(rootValue(css, '--bs-input-border-radius')).toBe('var(--bs-border-radius-sm)');
       expect(rootValue(css, '--bs-input-border-radius-sm')).toBeUndefined();
@@ -160,11 +146,8 @@ describe('un override Sass sigue fijando el token del campo (#1276)', () => {
       }
     });
 
-    /*
-     * El menú de DSelect tomaba el fondo del campo y dejaba el texto en el del
-     * cuerpo: con `--bs-input-bg` oscuro y `--bs-input-color` claro, las
-     * opciones sin seleccionar quedaban en texto oscuro sobre fondo oscuro.
-     */
+    // El menú tomaba el fondo del campo y el texto del cuerpo: con el campo
+    // oscuro, las opciones quedaban en texto oscuro sobre fondo oscuro.
     it('el menú de DSelect mueve fondo y texto juntos', () => {
       const menu = rule(css, '.d-select .d-select__menu-list');
       expect(menu).toContain('color: var(--bs-select-menu-color, var(--bs-input-color))');
@@ -174,16 +157,12 @@ describe('un override Sass sigue fijando el token del campo (#1276)', () => {
       expect(rule(css, '.d-select .d-select__check'))
         .toContain('background: var(--bs-select-menu-bg, var(--bs-input-bg))');
 
-      // Y el menú no se queda con el fondo del campo por su cuenta en ningún
-      // sitio: sería volver al par partido.
+      // Y en ningún sitio se queda con el fondo del campo por su cuenta.
       expect(menu).not.toMatch(/background:\s*var\(--bs-input-bg\)/);
     });
 
-    /*
-     * El realce de una opción era un gris claro fijo sin color propio: sobre
-     * un menú oscuro dejaba el texto del menú encima, 1.30:1 medido en
-     * Chromium. Ahora sale teñido de la propia superficie y lleva su texto.
-     */
+    // El realce era un gris claro fijo sin color propio: sobre un menú oscuro
+    // dejaba el texto del menú encima, 1.30:1 medido en Chromium.
     it('el realce de una opción se tiñe del menú y trae su propio texto', () => {
       const focused = rule(css, '.d-select .d-select__option--is-focused');
       expect(focused).toContain('color: var(--bs-select-option-focus-color, var(--bs-select-menu-color, var(--bs-input-color)))');
@@ -192,11 +171,8 @@ describe('un override Sass sigue fijando el token del campo (#1276)', () => {
       expect(focused).not.toContain('var(--bs-gray-100)');
     });
 
-    /*
-     * La opción seleccionada tiene paleta propia, así que su realce se tiñe de
-     * ESA superficie: tomar la del menú le pondría debajo un fondo de la otra
-     * familia y el --bs-secondary de encima dejaría de contrastar.
-     */
+    // La seleccionada tiene paleta propia, así que su realce se tiñe de ESA
+    // superficie: la del menú le pondría debajo un fondo de la otra familia.
     it('el realce de la seleccionada se queda en su propia paleta', () => {
       const selectedFocused = rule(css, '.d-select .d-select__option--is-selected.d-select__option--is-focused');
       expect(selectedFocused).toContain('color: var(--bs-select-option-selected-color, var(--bs-secondary))');

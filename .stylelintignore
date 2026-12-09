@@ -3,6 +3,3 @@
 # Recortes literales de CSS compilado que usan los tests de scripts/: se
 # guardan tal cual se publicaron, no son fuente que haya que mantener al día.
 scripts/fixtures/
-
-# Harness temporal que compila scripts/sass-overrides.spec.ts en la raíz.
-*.tmp.scss

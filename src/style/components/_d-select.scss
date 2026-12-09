@@ -1,25 +1,19 @@
 // stylelint-disable selector-class-pattern
 
-// The menu surface and its text, falling back to the field's. They live in
-// Sass variables because several rules read them and the chain is long; the
-// `var()` still resolves at each declaration, not here.
+// The menu surface and its text, falling back to the field's.
 $select-menu-bg: var(--#{$prefix}select-menu-bg, #{$input-bg}) !default;
 $select-menu-color: var(--#{$prefix}select-menu-color, #{$input-color}) !default;
 
-// The hovered option takes the menu's own surface tinted toward the menu's
-// text, so it moves in the right direction on a light menu and on a dark one
-// alike, with nothing declared by the theme. A fixed colour cannot: the light
-// grey this used to be left the menu's text sitting on it at 1.30:1 as soon as
-// the field went dark.
+// The hovered option is the menu's surface tinted toward its text, so it works
+// on a light menu and a dark one alike. A fixed grey did not: 1.30:1 when dark.
 $select-option-focus-bg: var(
   --#{$prefix}select-option-focus-bg,
   unquote("color-mix(in srgb, #{$select-menu-bg}, #{$select-menu-color} 13%)")
 ) !default;
 $select-option-focus-color: var(--#{$prefix}select-option-focus-color, #{$select-menu-color}) !default;
 
-// The selected option carries a palette of its own, so hovering it tints THAT
-// surface toward THAT text: mixing from the menu instead would put a surface
-// from the other family under it and break the contrast the pair already has.
+// The selected option has a palette of its own, so its hover tints THAT pair:
+// mixing from the menu would put a surface of the other family underneath.
 $select-option-selected-bg: var(--#{$prefix}select-option-selected-bg, var(--#{$prefix}gray-50)) !default;
 $select-option-selected-color: var(--#{$prefix}select-option-selected-color, var(--#{$prefix}secondary)) !default;
 $select-option-selected-focus-bg: var(
@@ -166,18 +160,14 @@ $select-option-selected-focus-bg: var(
 
   // select menu
   //
-  // The menu is its own surface: it follows the field unless a theme gives it
-  // a colour of its own. Text and background travel together on purpose —
-  // taking only the field's background would leave the options on the body
-  // colour, dark text on a dark menu. The fallback resolves here and not in a
-  // declaration on `.d-select`, so a zone that moves `--#{$prefix}input-bg`
-  // moves the menu with it.
+  // Text and background travel together: taking only the field's background
+  // would leave the options on the body colour, dark text on a dark menu.
   .d-select__menu-list {
     top: calc(var(--#{$prefix}input-border-width) * 2);
     z-index: var(--#{$prefix}select-menu-z-index);
     margin: calc(var(--#{$prefix}input-border-width) * -1);
-    color: var(--#{$prefix}select-menu-color, #{$input-color});
-    background: var(--#{$prefix}select-menu-bg, #{$input-bg});
+    color: #{$select-menu-color};
+    background: #{$select-menu-bg};
     border-radius: var(--#{$prefix}input-border-radius);
     box-shadow: var(--#{$prefix}select-menu-shadow);
   }
@@ -295,7 +285,7 @@ $select-option-selected-focus-bg: var(
     height: var(--#{$prefix}select-check-height);
     margin-right: var(--#{$prefix}select-check-margin-end);
     // The box sits on the menu, so it takes the menu's surface, not the field's.
-    background: var(--#{$prefix}select-menu-bg, #{$input-bg});
+    background: #{$select-menu-bg};
 
     border: var(--#{$prefix}select-check-border-width) solid var(--#{$prefix}input-border-color);
     border-radius: var(--#{$prefix}select-check-border-radius);

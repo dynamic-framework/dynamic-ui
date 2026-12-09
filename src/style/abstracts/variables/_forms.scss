@@ -2,10 +2,8 @@
 $form-text-margin-top: var(--#{$prefix}ref-spacer-1) !default;
 
 // custom
-// The hint reads its own variables instead of the global ramp it defaults to,
-// so a theme can move it inside a zone without dragging every gray with it.
-// The `-value` pair holds the default that `:root` declares, seeded from a
-// build-time Sass override when there is one. See `form-input-variables`.
+// The hint reads its own variables, so a zone can move it without dragging
+// every gray with it. On the `-value` pair, see `form-input-variables`.
 $form-text-color-value: if(global-variable-exists("form-text-color"), $form-text-color, var(--#{$prefix}gray-500)) !default;
 $form-text-font-size-value: if(global-variable-exists("form-text-font-size"), $form-text-font-size, $small-font-size) !default;
 
@@ -38,19 +36,10 @@ $input-font-size-lg: var(--#{$prefix}ref-spacer-5) !default;
 // custom
 // Every property the input paints goes through an `--bs-input-*` variable, so
 // a theme moves the field without re-pointing the global token it defaults to.
-// Each name comes in a pair:
-//
-// - `$input-X-value` is what `:root` declares. It is seeded from an existing
-//   `$input-X` — a build-time override set before importing Dynamic — and
-//   falls back to the global token when there is none. Reading and declaring
-//   the same custom property would be a cycle, hence the second name.
-// - `$input-X` is what every rule emits, and it is always the `var()`. It is
-//   assigned without `!default` on purpose: an override already travelled into
-//   the `-value` above, so re-reading it here would bake the literal into the
-//   rules that take the Sass variable (`.form-control`, `.d-select__control`)
-//   while the ones that take the custom property (`.input-group` and its
-//   addons) kept the library default — the two halves of the same field
-//   disagreeing, which is what this pairing exists to prevent.
+// Each name comes in a pair: `$input-X-value` is the default `:root` declares,
+// seeded from a build-time `$input-X` override; `$input-X` is the `var()`
+// every rule emits. Two names because reading and declaring the same custom
+// property would be a cycle.
 $input-bg-value: if(global-variable-exists("input-bg"), $input-bg, var(--#{$prefix}white)) !default;
 $input-color-value: if(global-variable-exists("input-color"), $input-color, var(--#{$prefix}body-color)) !default;
 
@@ -61,13 +50,9 @@ $input-disabled-border-color-value: if(global-variable-exists("input-disabled-bo
 $input-border-color-value: if(global-variable-exists("input-border-color"), $input-border-color, var(--#{$prefix}border-color)) !default;
 $input-border-width-value: if(global-variable-exists("input-border-width"), $input-border-width, $input-btn-border-width) !default;
 $input-border-radius-value: if(global-variable-exists("input-border-radius"), $input-border-radius, var(--#{$prefix}border-radius-sm)) !default;
-// The sized variants fall back to the base radius at the point of use, not in
-// `:root`: an alias between two tokens of the same component resolves where it
-// is declared, so declaring `--#{$prefix}input-border-radius-sm:
-// var(--#{$prefix}input-border-radius)` up there would freeze it to the root
-// radius and a zone that moves only the base would leave `.form-control-sm`
-// rounded differently from the `.input-group` drawn around it. Left undeclared
-// they stay `null`, and `:root` only emits them for a build-time override.
+// Left `null` so the sized variants fall back to the base radius where they
+// are read: aliased in `:root` they would freeze to the root radius and a zone
+// that moves only the base would leave `.form-control-sm` out of step.
 $input-border-radius-sm-value: if(global-variable-exists("input-border-radius-sm"), $input-border-radius-sm, null) !default;
 $input-border-radius-lg-value: if(global-variable-exists("input-border-radius-lg"), $input-border-radius-lg, null) !default;
 
@@ -76,9 +61,8 @@ $input-focus-box-shadow-value: if(global-variable-exists("input-focus-box-shadow
 
 $input-placeholder-color-value: if(global-variable-exists("input-placeholder-color"), $input-placeholder-color, var(--#{$prefix}border-color)) !default;
 
-// No `!default` here, which is why the rule is off for this block: the
-// override point is the `-value` above, which carries the flag and has already
-// picked up whatever a custom bundle set.
+// No `!default` here: the override point is the `-value` above, which carries
+// the flag and has already picked up whatever a custom bundle set.
 // stylelint-disable scss/dollar-variable-default
 $input-bg: var(--#{$prefix}input-bg);
 $input-color: var(--#{$prefix}input-color);
@@ -108,6 +92,13 @@ $input-plaintext-color: var(--#{$prefix}body-color) !default;
 // scss-docs-end form-input-variables
 
 // scss-docs-start form-check-variables
+// custom
+// Pinned instead of taking Bootstrap's `$form-check-input-bg: $input-bg`: the
+// box has its own token, so a zone that darkens the field does not drag the
+// checkbox with it. Couple them from a theme with
+// `--#{$prefix}form-check-bg: var(--#{$prefix}input-bg)`.
+$form-check-input-bg: var(--#{$prefix}white) !default;
+// end custom
 $form-check-input-width: 1em !default;
 $form-check-min-height: $form-check-input-width !default;
 $form-check-padding-start: $form-check-input-width !default;

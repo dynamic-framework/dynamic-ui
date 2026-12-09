@@ -65,8 +65,8 @@ and so it does [Input Group CSS Variables](https://getbootstrap.com/docs/5.3/for
 | --${PREFIX_BS}input-border-color          | :root         | css color unit  | Input border color          |
 | --${PREFIX_BS}input-border-width          | :root         | css length unit | Input border width          |
 | --${PREFIX_BS}input-border-radius         | :root         | css length unit | Input border radius         |
-| --${PREFIX_BS}input-border-radius-sm      | :root         | css length unit | Small input border radius   |
-| --${PREFIX_BS}input-border-radius-lg      | :root         | css length unit | Large input border radius   |
+| --${PREFIX_BS}input-border-radius-sm      | not declared  | css length unit | Small input border radius   |
+| --${PREFIX_BS}input-border-radius-lg      | not declared  | css length unit | Large input border radius   |
 | --${PREFIX_BS}input-focus-border-color    | :root         | css color unit  | Input focus border color    |
 | --${PREFIX_BS}input-focus-box-shadow      | :root         | css shadow      | Input focus box shadow      |
 | --${PREFIX_BS}input-disabled-bg           | :root         | css color unit  | Input disable background    |

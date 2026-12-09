@@ -38,14 +38,14 @@ To understand in more detail the aspects covered by this component, review the f
 | --${PREFIX_BS}form-text-color                       | :root         | css color unit  | Hint color                                   |
 | --${PREFIX_BS}form-control-text-align               | .form-control | css text align  | Input text align                             |
 | --${PREFIX_BS}select-gap                            | .d-select     | css length unit | Space between layout elements                |
-| --${PREFIX_BS}select-menu-bg                        | :root         | css color unit  | Input menu background                        |
-| --${PREFIX_BS}select-menu-color                     | :root         | css color unit  | Input menu text color                        |
+| --${PREFIX_BS}select-menu-bg                        | not declared  | css color unit  | Input menu background                        |
+| --${PREFIX_BS}select-menu-color                     | not declared  | css color unit  | Input menu text color                        |
 | --${PREFIX_BS}select-menu-shadow                    | .d-select     | css shadow      | Input menu shadow                            |
-| --${PREFIX_BS}select-option-focus-bg                | :root         | css color unit  | Input menu option focus background           |
-| --${PREFIX_BS}select-option-focus-color             | :root         | css color unit  | Input menu option focus text color           |
-| --${PREFIX_BS}select-option-selected-color          | :root         | css color unit  | Input menu selected option text color        |
-| --${PREFIX_BS}select-option-selected-bg             | :root         | css color unit  | Input menu selected option background color  |
-| --${PREFIX_BS}select-option-selected-focus-bg       | :root         | css color unit  | Input menu selected option focus background  |
+| --${PREFIX_BS}select-option-focus-bg                | not declared  | css color unit  | Input menu option focus background           |
+| --${PREFIX_BS}select-option-focus-color             | not declared  | css color unit  | Input menu option focus text color           |
+| --${PREFIX_BS}select-option-selected-color          | not declared  | css color unit  | Input menu selected option text color        |
+| --${PREFIX_BS}select-option-selected-bg             | not declared  | css color unit  | Input menu selected option background color  |
+| --${PREFIX_BS}select-option-selected-focus-bg       | not declared  | css color unit  | Input menu selected option focus background  |
 | --${PREFIX_BS}select-option-is-checkbox-font-size   | .d-select     | css length unit | Input menu option checkbox label font size   |
 | --${PREFIX_BS}select-option-is-checkbox-font-weight | .d-select     | css length unit | Input menu option checkbox label font weight |
 | --${PREFIX_BS}select-option-is-checkbox-color       | .d-select     | css color unit  | Input menu option checkbox text color        |
@@ -69,6 +69,10 @@ the menu follows the field and the states follow the menu without the theme decl
 | \`--${PREFIX_BS}select-option-focus-color\` | the menu text |
 | \`--${PREFIX_BS}select-option-selected-bg\` / \`--${PREFIX_BS}select-option-selected-color\` | \`--${PREFIX_BS}gray-50\` / \`--${PREFIX_BS}secondary\` |
 | \`--${PREFIX_BS}select-option-selected-focus-bg\` | the selected surface tinted 10% toward the selected text |
+
+Until this release \`--${PREFIX_BS}select-option-focus-bg\` and \`--${PREFIX_BS}select-option-selected-color\`
+were declared on \`.d-select\`. They are only read now, so a \`var()\` on either of them written without a
+fallback in your own CSS resolves to nothing: add the fallback the table lists, or declare the token yourself.
 
 The hover tint is derived instead of fixed so that it moves in the right direction on a dark menu as well as a
 light one: a fixed light grey left the menu's own text on top of it. The selected option keeps a palette of its

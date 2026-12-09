@@ -213,9 +213,8 @@
   --#{$prefix}label-font-weight: var(--#{$prefix}fw-normal);
   --#{$prefix}label-color: var(--#{$prefix}gray-700);
 
-  // Form field. Declared here and not on `.input-group` so a `.form-control`
-  // outside one reads them too, and so a theme zone that redeclares them wins
-  // over the library default instead of being overridden by it.
+  // Form field. Here and not on `.input-group` so a `.form-control` outside one
+  // reads them too, and so a theme zone that redeclares them wins.
   --#{$prefix}input-bg: #{$input-bg-value};
   --#{$prefix}input-color: #{$input-color-value};
   --#{$prefix}input-placeholder-color: #{$input-placeholder-color-value};
@@ -223,9 +222,8 @@
   --#{$prefix}input-border-color: #{$input-border-color-value};
   --#{$prefix}input-border-width: #{$input-border-width-value};
   --#{$prefix}input-border-radius: #{$input-border-radius-value};
-  // Only when a custom bundle pinned them: left undeclared the sized variants
-  // fall back to the base radius where they are read, so a zone that moves the
-  // base moves the three. See `form-input-variables`.
+  // Only when a custom bundle pinned them: undeclared they fall back to the
+  // base radius where they are read. See `form-input-variables`.
   @if $input-border-radius-sm-value {
     --#{$prefix}input-border-radius-sm: #{$input-border-radius-sm-value};
   }
