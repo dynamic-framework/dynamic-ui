@@ -2459,13 +2459,46 @@ describe('el ejemplo con zonas que vive en el repo', () => {
   });
 });
 
-describe('la receta de tinte contra el CSS compilado', () => {
-  const compiled = path.join(ROOT, 'dist/css/dynamic-ui.css');
-  const itIfBuilt = fs.existsSync(compiled) ? it : it.skip;
+describe('la receta de tinte contra Sass', () => {
+  /**
+   * Las escalas 25-900 que Sass deriva para la paleta extra, compiladas aquí
+   * y no leídas del bundle: `$enable-extra-colors` las deja fuera por defecto
+   * (#1345). El mapa se emite a secas, con el mismo `tint-color`/`shade-color`
+   * que aplica la librería, así que sigue siendo su propio valor el que mide
+   * la receta de theme-expand. El `-500` no entra en la comparación: en
+   * `_root.scss` se emite como alias (`var(--bs-<familia>-rgb)`) y aquí sale
+   * el triplete literal, que es el mismo color.
+   */
+  function libraryRamps(): string {
+    const fixture = write([
+      '$enable-extra-colors: true;',
+      '@import "src/style/abstracts/funcions";',
+      '@import "node_modules/bootstrap/scss/functions";',
+      '@import "src/style/abstracts/variables/+import";',
+      '',
+      ':root {',
+      '  @each $name, $value in $theme-colors-palettes-extra {',
+      '    --bs-#{$name}-rgb: #{to-rgb($value)};',
+      '  }',
+      '}',
+    ].join('\n'), '.scss');
+    // El binario del repo y no `npx`: éste escribe sus propios avisos en
+    // stderr y no hay forma de distinguirlos de un error de Sass.
+    const compiled = spawnSync(
+      path.join(ROOT, 'node_modules/.bin/sass'),
+      ['--load-path=./', '--no-source-map', fixture],
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    expect([compiled.status, compiled.stderr ?? '']).toEqual([0, '']);
+    const css = compiled.stdout ?? '';
+    // El fixture tiene que haber emitido las 9 familias por sus 11 pasos: si
+    // el mapa cambia de nombre, el @each queda vacío y el caso pasaría solo.
+    expect(css.match(/--bs-[\w-]+-rgb:/g) ?? []).toHaveLength(99);
+    return css;
+  }
 
-  // dist/ es build output y está gitignoreado: en CI este caso se salta.
-  itIfBuilt('deriva las mismas hojas que Sass para las familias de 2.8.0', () => {
-    const css = fs.readFileSync(compiled, 'utf8');
+  it('deriva las mismas hojas que Sass para las familias de 2.8.0', () => {
+    const css = libraryRamps();
     const families: Record<string, string> = {
       indigo: '#6610f2',
       purple: '#4848b7',
