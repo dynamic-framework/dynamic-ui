@@ -5013,5 +5013,12 @@ describe('theme-validate — una regla que agrupa varias zonas se valida como zo
       expect.stringContaining('--bs-secondary-bg-rgb dentro de [data-bs-theme="clara"]: "#333" no es un triplete'),
     ]);
     expect(mixed.status).toBe(1);
+
+    const pillBody = '  --bs-nav-pills-link-active-color: #fff;\n'
+      + '  --bs-nav-pills-link-active-bg: #fff;';
+    const mixedPills = report(base + rule(`${zoneSelector('clara')},\n.nav-pills`, pillBody));
+    const separatePills = report(base + rule(zoneSelector('clara'), pillBody) + rule('.nav-pills', pillBody));
+    expect(mixedPills).toEqual(separatePills);
+    expect(mixedPills.rules).toContain('contraste-nav-pills x2');
   });
 });
