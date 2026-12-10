@@ -29,15 +29,23 @@ To understand in more detail the aspects covered by this component, review the f
 | --${PREFIX_BS}label-font-size                       | :root         | css length unit | Label font size                              |
 | --${PREFIX_BS}label-padding-x                       | :root         | css length unit | Label horizontal padding                     |
 | --${PREFIX_BS}label-padding-y                       | :root         | css length unit | Label vertical padding                       |
+| --${PREFIX_BS}input-bg                              | :root         | css color unit  | Select control background                    |
+| --${PREFIX_BS}input-color                           | :root         | css color unit  | Select control text color                    |
+| --${PREFIX_BS}input-placeholder-color               | :root         | css color unit  | Select control placeholder color             |
+| --${PREFIX_BS}input-border-radius                   | :root         | css length unit | Select control border radius                 |
 | --${PREFIX_BS}form-text-padding                     | .form-text    | css length unit | Hint padding                                 |
 | --${PREFIX_BS}form-text-gap                         | .form-text    | css length unit | Space between hint elements                  |
-| --${PREFIX_BS}form-text-color                       | .form-text    | css color unit  | Hint color                                   |
+| --${PREFIX_BS}form-text-color                       | :root         | css color unit  | Hint color                                   |
 | --${PREFIX_BS}form-control-text-align               | .form-control | css text align  | Input text align                             |
 | --${PREFIX_BS}select-gap                            | .d-select     | css length unit | Space between layout elements                |
+| --${PREFIX_BS}select-menu-bg                        | not declared  | css color unit  | Input menu background                        |
+| --${PREFIX_BS}select-menu-color                     | not declared  | css color unit  | Input menu text color                        |
 | --${PREFIX_BS}select-menu-shadow                    | .d-select     | css shadow      | Input menu shadow                            |
-| --${PREFIX_BS}select-option-focus-bg                | .d-select     | css color unit  | Input menu option focus background           |
-| --${PREFIX_BS}select-option-selected-color          | .d-select     | css color unit  | Input menu selected option text color        |
-| --${PREFIX_BS}select-option-selected-bg             | .d-select     | css color unit  | Input menu selected option background color  |
+| --${PREFIX_BS}select-option-focus-bg                | not declared  | css color unit  | Input menu option focus background           |
+| --${PREFIX_BS}select-option-focus-color             | not declared  | css color unit  | Input menu option focus text color           |
+| --${PREFIX_BS}select-option-selected-color          | not declared  | css color unit  | Input menu selected option text color        |
+| --${PREFIX_BS}select-option-selected-bg             | not declared  | css color unit  | Input menu selected option background color  |
+| --${PREFIX_BS}select-option-selected-focus-bg       | not declared  | css color unit  | Input menu selected option focus background  |
 | --${PREFIX_BS}select-option-is-checkbox-font-size   | .d-select     | css length unit | Input menu option checkbox label font size   |
 | --${PREFIX_BS}select-option-is-checkbox-font-weight | .d-select     | css length unit | Input menu option checkbox label font weight |
 | --${PREFIX_BS}select-option-is-checkbox-color       | .d-select     | css color unit  | Input menu option checkbox text color        |
@@ -50,6 +58,26 @@ To understand in more detail the aspects covered by this component, review the f
 | --${PREFIX_BS}select-multi-value-label-color        | .d-select     | css color unit  | Input multi value label color                |
 | --${PREFIX_BS}select-indicator-width                | .d-select     | css length unit | Input indicator width                        |
 | --${PREFIX_BS}select-indicator-height               | .d-select     | css length unit | Input indicator height                       |
+
+The menu surface and the option states are not declared by the library: each falls back where it is read, so
+the menu follows the field and the states follow the menu without the theme declaring anything.
+
+| Token | Falls back to |
+|---|---|
+| \`--${PREFIX_BS}select-menu-bg\` / \`--${PREFIX_BS}select-menu-color\` | \`--${PREFIX_BS}input-bg\` / \`--${PREFIX_BS}input-color\` |
+| \`--${PREFIX_BS}select-option-focus-bg\` | the menu surface tinted 13% toward the menu text |
+| \`--${PREFIX_BS}select-option-focus-color\` | the menu text |
+| \`--${PREFIX_BS}select-option-selected-bg\` / \`--${PREFIX_BS}select-option-selected-color\` | \`--${PREFIX_BS}gray-50\` / \`--${PREFIX_BS}secondary\` |
+| \`--${PREFIX_BS}select-option-selected-focus-bg\` | the selected surface tinted 10% toward the selected text |
+
+Until this release \`--${PREFIX_BS}select-option-focus-bg\` and \`--${PREFIX_BS}select-option-selected-color\`
+were declared on \`.d-select\`. They are only read now, so a \`var()\` on either of them written without a
+fallback in your own CSS resolves to nothing: add the fallback the table lists, or declare the token yourself.
+
+The hover tint is derived instead of fixed so that it moves in the right direction on a dark menu as well as a
+light one: a fixed light grey left the menu's own text on top of it. The selected option keeps a palette of its
+own, so its hover is tinted from that surface and not from the menu's — mixing the two families would break the
+contrast the pair already has. Declaring a background on your own means declaring its text with it.
         `,
       },
     },

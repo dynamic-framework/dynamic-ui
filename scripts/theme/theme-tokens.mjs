@@ -794,6 +794,12 @@ export const LIBRARY_ROOT_COLORS = (() => {
   // en el raíz apuntando al gris 700. Una zona que oscurece el fondo no la
   // mueve: el alias ya se resolvió arriba con la rampa del tema claro.
   map.set('--bs-label-color', 'var(--bs-gray-700)');
+  // El campo y el texto de ayuda leen sus propias variables, declaradas en el
+  // raíz igual que la de la etiqueta: una zona que no las redeclare ve el
+  // valor que el raíz ya resolvió.
+  map.set('--bs-input-bg', 'var(--bs-white)');
+  map.set('--bs-input-color', 'var(--bs-body-color)');
+  map.set('--bs-form-text-color', 'var(--bs-gray-500)');
   return map;
 })();
 
@@ -1249,23 +1255,22 @@ export const BAKED_PAIRS = [
     bg: { variable: '--bs-card-bg' },
   },
   {
-    // El fondo no sale de una variable de componente: `_forms.scss` escribe
-    // `background-color: var(--bs-white)` en el propio selector. Por eso el
-    // arreglo es declarar el texto sobre `.form-control`, no el fondo.
+    // Las dos caras salen de variables del campo que el raíz declara, así que
+    // el arreglo es el genérico: declararlas en el bloque de la zona. El par
+    // sigue aquí porque una zona que mueva sólo el fondo deja el texto en el
+    // que el raíz resolvió.
     component: '.form-control',
-    fix: 'Declara --bs-body-color sobre `.form-control` dentro de la zona: el fondo lo pinta la librería y no sale de ninguna variable que el theme pueda mover.',
-    why: 'el campo pinta el blanco de la librería y hereda el texto del cuerpo',
+    why: 'el campo lee --bs-input-bg y --bs-input-color, que el raíz resuelve con la rampa del tema claro',
     owners: [['.form-control']],
-    fg: { variable: '--bs-body-color' },
-    bg: { variable: '--bs-white' },
+    fg: { variable: '--bs-input-color' },
+    bg: { variable: '--bs-input-bg' },
   },
   {
     component: '.form-select',
-    fix: 'Declara --bs-body-color sobre `.form-select` dentro de la zona: el fondo lo pinta la librería y no sale de ninguna variable que el theme pueda mover.',
-    why: 'el select pinta el blanco de la librería y hereda el texto del cuerpo',
+    why: 'el select lee --bs-input-bg y --bs-input-color, que el raíz resuelve con la rampa del tema claro',
     owners: [['.form-select']],
-    fg: { variable: '--bs-body-color' },
-    bg: { variable: '--bs-white' },
+    fg: { variable: '--bs-input-color' },
+    bg: { variable: '--bs-input-bg' },
   },
 
   /*
@@ -1296,10 +1301,9 @@ export const BAKED_PAIRS = [
   },
   {
     component: '.form-text',
-    fix: 'Declara --bs-gray-500 sobre `.form-text` dentro de la zona: el texto de ayuda lee el token global, así que re-apuntarlo en el bloque de la zona movería la rampa entera.',
-    why: 'el texto de ayuda está atado a var(--bs-gray-500), un token global y no una variable suya',
+    why: 'el texto de ayuda lee --bs-form-text-color, que el raíz resuelve a var(--bs-gray-500)',
     owners: [['.form-text']],
-    fg: { variable: '--bs-gray-500' },
+    fg: { variable: '--bs-form-text-color' },
     bg: { variable: '--bs-body-bg' },
   },
   {

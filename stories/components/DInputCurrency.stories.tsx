@@ -50,17 +50,17 @@ and so it does [Input Group CSS Variables](https://getbootstrap.com/docs/5.3/for
 | --${PREFIX_BS}label-font-size             | :root         | css length unit | Label font size              |
 | --${PREFIX_BS}label-padding-x             | :root         | css length unit | Label horizontal padding     |
 | --${PREFIX_BS}label-padding-y             | :root         | css length unit | Label vertical padding       |
-| --${PREFIX_BS}input-border-color          | .input-group  | css color unit  | Input border color           |
-| --${PREFIX_BS}input-border-width          | .input-group  | css length unit | Input border width           |
-| --${PREFIX_BS}input-border-radius         | .input-group  | css length unit | Input border radius          |
-| --${PREFIX_BS}input-focus-border-color    | .input-group  | css color unit  | Input focus border color     |
-| --${PREFIX_BS}input-focus-box-shadow      | .input-group  | css shadow      | Input focus box shadow       |
-| --${PREFIX_BS}input-disabled-bg           | .input-group  | css color unit  | Input disable background     |
-| --${PREFIX_BS}input-disabled-color        | .input-group  | css color unit  | Input disable color          |
-| --${PREFIX_BS}input-disabled-border-color | .input-group  | css color unit  | Input disable border color   |
+| --${PREFIX_BS}input-border-color          | :root         | css color unit  | Input border color           |
+| --${PREFIX_BS}input-border-width          | :root         | css length unit | Input border width           |
+| --${PREFIX_BS}input-border-radius         | :root         | css length unit | Input border radius          |
+| --${PREFIX_BS}input-focus-border-color    | :root         | css color unit  | Input focus border color     |
+| --${PREFIX_BS}input-focus-box-shadow      | :root         | css shadow      | Input focus box shadow       |
+| --${PREFIX_BS}input-disabled-bg           | :root         | css color unit  | Input disable background     |
+| --${PREFIX_BS}input-disabled-color        | :root         | css color unit  | Input disable color          |
+| --${PREFIX_BS}input-disabled-border-color | :root         | css color unit  | Input disable border color   |
 | --${PREFIX_BS}form-text-padding           | .form-text    | css length unit | Hint padding                 |
 | --${PREFIX_BS}form-text-gap               | .form-text    | css length unit | Space between hint elements  |
-| --${PREFIX_BS}form-text-color             | .form-text    | css color unit  | Hint color                   |
+| --${PREFIX_BS}form-text-color             | :root         | css color unit  | Hint color                   |
 | --${PREFIX_BS}form-control-text-align     | .form-control | css text align  | Input text align             |
 | --${PREFIX_BS}input-currency-component-symbol-color | .d-input-currency-symbol | css color unit | Color of the currency symbol (set via class or style) |
 | --${PREFIX_BS}icon-component-color        | .d-icon       | css color unit  | Color of the \`iconStart\`/\`iconEnd\` icon |
