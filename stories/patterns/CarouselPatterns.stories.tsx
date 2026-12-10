@@ -380,7 +380,7 @@ export const ImageRight: Story = {
         </DCarousel.Slide>
 
         <DCarousel.Slide>
-          <div className="bg-purple-50 rounded overflow-hidden">
+          <div className="bg-primary-50 rounded overflow-hidden">
             <div className="row g-0">
               <div className="col-md-7 d-flex align-items-center">
                 <div className="p-5">
@@ -389,7 +389,7 @@ export const ImageRight: Story = {
                     Special rates for students.
                     No monthly fees and exclusive benefits designed for you.
                   </p>
-                  <DButton text="Learn More" color="purple" />
+                  <DButton text="Learn More" color="primary" />
                 </div>
               </div>
               <div className="col-md-5">

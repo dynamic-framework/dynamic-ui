@@ -20,5 +20,11 @@ $enable-negative-margins: false !default;
 $enable-deprecation-messages: true !default;
 $enable-important-utilities: true !default;
 
+// Extra color palettes (indigo, purple, pink, red, orange, yellow, green,
+// teal, cyan). Off by default: no system component uses them, and their
+// custom properties, scales and utilities are about 280 KB of the minified
+// bundle. Turn it on before importing dynamic-ui to get them back.
+$enable-extra-colors: false !default;
+
 $enable-dark-mode: false !default;
 $color-mode-type: data !default; // `data` or `media-query`
