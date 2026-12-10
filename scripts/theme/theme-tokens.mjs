@@ -482,11 +482,23 @@ export function isRootPrelude(prelude) {
   });
 }
 
-/** Nombre de la zona si el prelude es exactamente su selector; null si no. */
-export function zoneFromPrelude(prelude) {
-  const match = String(prelude).trim().match(/^\[data-bs-theme=["']?([\w-]+)["']?\]$/);
-  if (!match || match[1] === 'dynamic') return null;
-  return match[1];
+/**
+ * Las zonas que un prelude monta: cada alternativa que es el selector de la
+ * zona a secas, sin parte de componente. Una regla puede agrupar varias
+ * (`[data-bs-theme="a"], [data-bs-theme="b"]`) y el navegador aplica sus
+ * declaraciones a todas, así que todas tienen que entrar en el análisis.
+ *
+ * `dynamic` no es una zona: es el alias del raíz de Dynamic. Tampoco lo es un
+ * selector de zona dentro de un bloque raíz: así emite Bootstrap el modo claro
+ * (`:root, [data-bs-theme="light"]`) y esas declaraciones ya están en el raíz.
+ */
+export function zonesFromPrelude(prelude) {
+  if (isRootPrelude(prelude)) return [];
+  const names = splitSelectorList(prelude)
+    .map((alternative) => splitZone(alternative))
+    .filter(({ zone, bare }) => zone && zone !== 'dynamic' && bare === '')
+    .map(({ zone }) => zone);
+  return [...new Set(names)];
 }
 
 /**
@@ -1069,10 +1081,12 @@ export function buildContexts(blocks, root) {
     }
     // Sólo el bloque de la zona declara sobre el elemento que la lleva. Lo que
     // declara un bloque de componente cae sobre el componente, y de eso se
-    // encarga `layerFor`.
-    if (!block.zone) continue;
-    const zone = touch(block.zone, block.line);
-    for (const [name, entry] of block.decls) cascadeSet(zone.own, name, entry);
+    // encarga `layerFor`. Una regla que agrupa varias zonas las monta todas:
+    // sus declaraciones entran en cada una, en orden de aparición.
+    for (const name of block.zones) {
+      const zone = touch(name, block.line);
+      for (const [decl, entry] of block.decls) cascadeSet(zone.own, decl, entry);
+    }
   }
 
   /**
@@ -1144,19 +1158,21 @@ export function buildContexts(blocks, root) {
     for (const block of blocks) {
       // El bloque de la zona declara sobre el elemento que la lleva: cuando la
       // zona va pegada, ese elemento es el componente. `[data-bs-theme="z"]`
-      // es un atributo, así que pesa como una clase.
-      if (block.zone) {
-        if (!attached || block.zone !== zone) continue;
+      // es un atributo, así que pesa como una clase. Una regla que agrupa
+      // varias zonas cuenta en todas las que monta.
+      if (attached && block.zones.includes(zone)) {
         for (const [name, entry] of block.decls) {
           candidates.push({ name, entry, weight: SPECIFICITY_CLASS });
         }
-        continue;
       }
       // Los bloques raíz también cuentan: una regla `:root, .nav-pills` declara
-      // sobre el componente. Es la alternativa que casa la que decide.
+      // sobre el componente. Es la alternativa que casa la que decide. La misma
+      // regla puede mezclar zonas y componentes (`[data-bs-theme="z"], .card`):
+      // la parte de zona ya se contó arriba, aquí sólo pesan los componentes.
       let weight = -1;
       for (const alternative of splitSelectorList(block.prelude)) {
         const { zone: altZone, bare } = splitZone(alternative);
+        if (!bare) continue;
         if (altZone && altZone !== zone) continue;
         if (!wanted.has(normalizeSelector(bare))) continue;
         // `[data-bs-theme="<zona>"]` suma un atributo a la especificidad.

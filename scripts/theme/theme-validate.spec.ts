@@ -4931,3 +4931,87 @@ describe('known-tokens.json al día con el CSS compilado (#1311)', () => {
     });
   });
 });
+
+describe('theme-validate — una regla que agrupa varias zonas se valida como zona (#1313)', () => {
+  // El navegador aplica `[data-bs-theme="a"],\n[data-bs-theme="b"] { … }` a las
+  // dos zonas. El validador tiene que ver lo mismo que si estuvieran escritas
+  // por separado: mismos hallazgos, misma cuenta y mismo código de salida.
+  const ZONES = ['clara', 'oscura'];
+  const zoneSelector = (zone: string) => `[data-bs-theme="${zone}"]`;
+  const rule = (selector: string, body: string) => `\n${selector} {\n${body}\n}\n`;
+  const separated = (body: string) => ZONES.map((zone) => rule(zoneSelector(zone), body)).join('');
+  const grouped = (body: string) => rule(ZONES.map(zoneSelector).join(',\n'), body);
+
+  /**
+   * Todo lo que dice una salida: los hallazgos, el reparto por regla y los
+   * tripletes sin wrapper. `findings` deja fuera `wrapper-faltante-zona`, así
+   * que sin `wrappers` la comparación se saltaría justo una de las reglas que
+   * el issue nombra.
+   */
+  const report = (css: string) => {
+    const result = validateStrict(css);
+    return {
+      status: result.status,
+      findings: findings(result).sort(),
+      rules: rules(result),
+      wrappers: missingWrappers(result).sort(),
+    };
+  };
+
+  /** La variante agrupada dice lo mismo que la separada, y las dos dicen algo. */
+  const sameAsSeparated = (body: string) => {
+    const base = expandCss(MINIMAL_THEME);
+    const apart = report(base + separated(body));
+    // Sin esto la igualdad se cumpliría también con las dos variantes mudas,
+    // que es exactamente el fallo que el issue describe.
+    expect(apart.findings.length + apart.wrappers.length).toBeGreaterThan(0);
+    expect(report(base + grouped(body))).toEqual(apart);
+    return apart;
+  };
+
+  it('triplete: el formato se revisa en cada zona de la lista', () => {
+    const apart = sameAsSeparated('  --bs-secondary-bg-rgb: #333;');
+    expect(apart.rules).toEqual(['triplete x2']);
+  });
+
+  it('ciclo: una variable que se referencia a sí misma se reporta en cada zona', () => {
+    const apart = sameAsSeparated('  --bs-secondary-bg-rgb: var(--bs-secondary-bg-rgb);');
+    // El ciclo deja además la variable sin resolver en las dos zonas.
+    expect(apart.rules).toEqual(['ciclo x2', 'contraste-irresoluble x2']);
+  });
+
+  it('contraste y wrapper-faltante-zona: una zona ilegible lo es en las dos', () => {
+    const apart = sameAsSeparated(
+      '  --bs-body-bg-rgb: 17, 24, 39;\n  --bs-body-color-rgb: 30, 35, 45;',
+    );
+    expect(apart.rules).toContain('contraste-zona x2');
+    expect(apart.wrappers).toEqual(['--bs-body-bg-rgb', '--bs-body-bg-rgb', '--bs-body-color-rgb', '--bs-body-color-rgb']);
+    expect(apart.status).toBe(1);
+  });
+
+  it('contraste-horneado: los componentes de la zona se miden en las dos', () => {
+    const apart = sameAsSeparated(
+      '  --bs-body-bg-rgb: 17, 24, 39;\n  --bs-body-bg: rgb(17, 24, 39);',
+    );
+    expect(apart.rules.some((entry) => entry.startsWith('contraste-horneado x'))).toBe(true);
+  });
+
+  it('una zona agrupada bien escrita no inventa hallazgos', () => {
+    const body = '  --bs-secondary-bg-rgb: 240, 241, 243;\n'
+      + '  --bs-secondary-bg: rgb(var(--bs-secondary-bg-rgb));';
+    const base = expandCss(MINIMAL_THEME);
+    expect(report(base + grouped(body))).toEqual(report(base + separated(body)));
+    expect(report(base + grouped(body)).status).toBe(0);
+  });
+
+  it('la lista puede mezclar una zona con un componente', () => {
+    // `[data-bs-theme="clara"], .card` cae sobre el elemento de la zona Y sobre
+    // la tarjeta: la parte de zona no puede tragarse la del componente.
+    const base = expandCss(MINIMAL_THEME);
+    const mixed = report(base + rule(`${zoneSelector('clara')},\n.card`, '  --bs-secondary-bg-rgb: #333;'));
+    expect(mixed.findings).toEqual([
+      expect.stringContaining('--bs-secondary-bg-rgb dentro de [data-bs-theme="clara"]: "#333" no es un triplete'),
+    ]);
+    expect(mixed.status).toBe(1);
+  });
+});

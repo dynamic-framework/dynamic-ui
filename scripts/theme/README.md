@@ -496,6 +496,12 @@ resuelve el navegador:
 
 - Varias reglas `[data-bs-theme="<zona>"]` se aplican juntas: sus declaraciones
   se funden en orden de aparición antes de medir.
+- Una regla puede montar varias zonas a la vez
+  (`[data-bs-theme="a"], [data-bs-theme="b"] { … }`): el navegador aplica sus
+  declaraciones a todas, y el validador las revisa en cada una, con los mismos
+  hallazgos que si estuvieran escritas por separado. La lista puede mezclar
+  zonas y componentes (`[data-bs-theme="a"], .card`): cada alternativa cuenta
+  donde le toca.
 - Una zona existe en cuanto un selector la nombra, con bloque propio o sin él:
   una hoja que sólo lleva `[data-bs-theme="<zona>"] .list-group` se mide dentro
   de esa zona. Lo que declara un bloque de componente sigue siendo del
