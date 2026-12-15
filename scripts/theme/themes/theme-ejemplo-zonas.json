@@ -97,6 +97,7 @@
         "--bs-link-hover-color-rgb": "var(--bs-primary-200-rgb)",
         "--bs-border-color": "rgba(var(--bs-white-rgb), .15)",
         "--bs-label-color": "rgb(var(--bs-gray-100-rgb))",
+        "--bs-form-text-color": "rgb(var(--bs-gray-300-rgb))",
         "--bs-btn-outline-secondary-color": "rgb(var(--bs-secondary-200-rgb))",
         "--bs-btn-outline-success-color": "rgb(var(--bs-success-200-rgb))",
         "--bs-btn-outline-info-color": "rgb(var(--bs-info-200-rgb))",
@@ -146,12 +147,6 @@
           }
         },
         {
-          "selector": ".form-control, .form-select",
-          "vars": {
-            "--bs-body-color": "rgb(var(--bs-dark-rgb))"
-          }
-        },
-        {
           "selector": ".modal",
           "vars": {
             "--bs-modal-color": "rgb(var(--bs-dark-rgb))",
@@ -162,12 +157,6 @@
           "selector": ".modal .btn-outline-primary",
           "vars": {
             "--bs-btn-color": "rgb(var(--bs-dark-rgb))"
-          }
-        },
-        {
-          "selector": ".form-text",
-          "vars": {
-            "--bs-gray-500": "rgb(var(--bs-gray-300-rgb))"
           }
         }
       ]
