@@ -56,6 +56,7 @@
 
   --#{$prefix}choice-padding-y: #{$choice-padding-y};
   --#{$prefix}choice-padding-x: #{$choice-padding-x};
+  --#{$prefix}choice-gap: #{$choice-gap};
 
   // The base size, declared here and not with the other `$choice-*` variables
   // because `$btn-font-size` is Bootstrap's and the variables file is loaded
@@ -142,7 +143,7 @@
   // travels with its control through any layout the consumer composes.
   position: relative;
   display: inline-flex;
-  gap: var(--#{$prefix}choice-gap, #{$spacer-2});
+  gap: var(--#{$prefix}choice-gap);
   align-items: center;
   justify-content: center;
   padding: var(--#{$prefix}choice-padding-y) var(--#{$prefix}choice-padding-x);

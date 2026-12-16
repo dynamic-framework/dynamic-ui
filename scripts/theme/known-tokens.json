@@ -1,6 +1,6 @@
 {
   "dynamicUi": "2.13.0",
-  "count": 1949,
+  "count": 1950,
   "tokens": [
     "--bs-accordion-active-bg",
     "--bs-accordion-active-color",
@@ -830,6 +830,7 @@
     "--bs-choice-focus-width",
     "--bs-choice-font-size",
     "--bs-choice-font-weight",
+    "--bs-choice-gap",
     "--bs-choice-group-gap",
     "--bs-choice-group-hint-font-size",
     "--bs-choice-group-label-font-weight",
