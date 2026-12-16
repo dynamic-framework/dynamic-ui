@@ -455,6 +455,33 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       expect(form.checkValidity()).toBe(false);
     });
 
+    /**
+     * A disabled tick is not an answer.
+     *
+     * It is barred from constraint validation and left out of the form data,
+     * so counting it would let a required group submit with nothing the server
+     * will ever see — the group looks answered on screen and arrives empty.
+     */
+    it('should not let a disabled tick satisfy a required multi-select', () => {
+      const { form } = inForm(
+        <DChoiceGroup
+          ariaLabel="Main material"
+          multiple
+          required
+          defaultValue={['cotton']}
+          options={[
+            { value: 'synthetic', label: 'Synthetic' },
+            { value: 'wool', label: 'Wool' },
+            { value: 'cotton', label: 'Cotton', disabled: true },
+          ]}
+        />,
+      );
+
+      expect(screen.getByRole('checkbox', { name: 'Cotton' })).toBeChecked();
+      expect([...new FormData(form).entries()]).toEqual([]);
+      expect(form.checkValidity()).toBe(false);
+    });
+
     it('should release the constraint once something is chosen', () => {
       const { form } = inForm(
         <DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} required defaultValue={['wool']} />,
