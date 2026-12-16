@@ -238,7 +238,10 @@ export default function DChoiceGroup(
 
         const same = state.initial.length === state.current.length
           && state.initial.every((item) => state.current.includes(item));
-        if (same) return;
+        if (same) {
+          resyncDom();
+          return;
+        }
 
         /* Uncontrolled: back to `defaultValue`, and say so. */
         state.emit(state.initial);
