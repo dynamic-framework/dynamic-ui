@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -337,12 +336,27 @@ export default function DChoiceGroup(
           const id = `${reactId}-${option.value}`;
           return (
             /*
-             * Input first, label second, as siblings. Every selected, hovered
-             * and focused state in the stylesheet is written as
-             * `.d-choice-input:… + .d-choice`, so the order is load-bearing,
-             * not a formatting choice.
+             * The input lives inside its own label, not next to it.
+             *
+             * It is clipped out of sight, which takes it out of flow — and the
+             * static position of an out-of-flow child of a flex or a grid
+             * container is that container's content box, not the place the
+             * element would have taken in the flow. Side by side, every input
+             * in the group landed on the same point: the start of the options
+             * row. In the single-line layout the docs suggest, tabbing to an
+             * option then scrolled the row back to the first one, carrying the
+             * option being focused off the screen.
+             *
+             * Inside the label the anchor is the option itself, so the browser
+             * scrolls to what the reader is actually moving to. The stylesheet
+             * reads the state with `:has()` for the same reason — there is no
+             * sibling left to combine with.
              */
-            <Fragment key={option.value}>
+            <label
+              key={option.value}
+              className={classNames('d-choice', optionClassName)}
+              htmlFor={id}
+            >
               <input
                 ref={index === constraintIndex ? constraintRef : undefined}
                 className="d-choice-input"
@@ -361,13 +375,8 @@ export default function DChoiceGroup(
                 onChange={handleChange(option.value)}
                 {...invalid && { 'aria-invalid': true }}
               />
-              <label
-                className={classNames('d-choice', optionClassName)}
-                htmlFor={id}
-              >
-                {option.label}
-              </label>
-            </Fragment>
+              {option.label}
+            </label>
           );
         })}
       </div>

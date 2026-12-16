@@ -26,6 +26,27 @@
 // this usually ends up unreachable by keyboard. The clip technique below
 // leaves it focusable and announced; it is simply not painted, because the
 // label is painted for it.
+//
+// ## Why the input lives INSIDE its label
+//
+// Being clipped is not the same as being nowhere. The input is taken out of
+// flow, and the static position of an out-of-flow child of a flex or a grid
+// container is that container's content box — not the spot the element would
+// have occupied in the flow. As a sibling of its label, every input in the
+// group therefore resolved to the SAME point, the start of the options row,
+// however far along the row its own option was painted.
+//
+// That is invisible until the row scrolls. In the documented single-line
+// layout (`flex-nowrap overflow-auto`), tabbing onto the fourth option sent
+// the browser to scroll the first option into view instead, because that is
+// where the fourth input actually was — taking the option the reader was
+// moving to, and its focus ring, off the screen.
+//
+// Nesting the input in its own label fixes the anchor at the source: the
+// static position is now inside the option it belongs to, so the browser
+// scrolls to the right place with no script and no per-layout patching. The
+// cost is that the state selectors cannot be sibling combinators any more,
+// which is what `:has()` below is doing.
 
 .d-choice-group {
   --#{$prefix}choice-group-gap: #{$choice-group-gap};
@@ -103,7 +124,9 @@
   color: var(--#{$prefix}secondary-color);
 }
 
-// Hidden from sight, not from the keyboard or the accessibility tree.
+// Hidden from sight, not from the keyboard or the accessibility tree — and
+// anchored to the option it belongs to, which is the label it sits in. No
+// offsets: the static position is exactly where it should be.
 .d-choice-input {
   position: absolute;
   inline-size: 1px;
@@ -115,6 +138,9 @@
 }
 
 .d-choice {
+  // The containing block for the clipped input inside it, so the option
+  // travels with its control through any layout the consumer composes.
+  position: relative;
   display: inline-flex;
   gap: var(--#{$prefix}choice-gap, #{$spacer-2});
   align-items: center;
@@ -141,19 +167,19 @@
 
 // Hover only applies to a choice that is not already selected: a selected one
 // has its own hover, and the resting hover would wash it out.
-.d-choice-input:not(:checked):not(:disabled) + .d-choice:hover {
+.d-choice:hover:has(.d-choice-input:not(:checked):not(:disabled)) {
   color: var(--#{$prefix}choice-hover-color);
   background-color: var(--#{$prefix}choice-hover-bg);
   border-color: var(--#{$prefix}choice-hover-border-color);
 }
 
-.d-choice-input:checked + .d-choice {
+.d-choice:has(.d-choice-input:checked) {
   color: var(--#{$prefix}choice-selected-color);
   background-color: var(--#{$prefix}choice-selected-bg);
   border-color: var(--#{$prefix}choice-selected-border-color);
 }
 
-.d-choice-input:checked:not(:disabled) + .d-choice:hover {
+.d-choice:hover:has(.d-choice-input:checked:not(:disabled)) {
   color: var(--#{$prefix}choice-selected-hover-color);
   background-color: var(--#{$prefix}choice-selected-hover-bg);
   border-color: var(--#{$prefix}choice-selected-hover-border-color);
@@ -162,12 +188,12 @@
 // Focus is on the input, so the ring is drawn on the label standing in for it.
 // Same formula as a button's `--#{$prefix}btn-focus-box-shadow`, so the two
 // rings are the same ring.
-.d-choice-input:focus-visible + .d-choice {
+.d-choice:has(.d-choice-input:focus-visible) {
   outline: 0;
   box-shadow: 0 0 0 var(--#{$prefix}choice-focus-width) rgba(var(--#{$prefix}choice-focus-shadow-rgb), .5);
 }
 
-.d-choice-input:disabled + .d-choice {
+.d-choice:has(.d-choice-input:disabled) {
   cursor: default;
   opacity: var(--#{$prefix}choice-disabled-opacity);
 }
@@ -300,7 +326,7 @@
   // Paired with `/ ""` so the mark stays out of the accessible name: the label
   // IS the input's name, and "✓ Linen" is not what the option is called. The
   // checkbox already announces its own state.
-  .d-choice-input:checked + .d-choice::before {
+  .d-choice:has(.d-choice-input:checked)::before {
     font-weight: 700;
     content: "✓" / "";
   }
@@ -308,12 +334,12 @@
   // `canvastext` and not the default `currentColor`: the ring is offset
   // outside the option, so it lands on the page background rather than on the
   // option itself.
-  .d-choice-input:focus-visible + .d-choice {
+  .d-choice:has(.d-choice-input:focus-visible) {
     outline: 2px solid canvastext;
     outline-offset: 2px;
   }
 
-  .d-choice-input:disabled + .d-choice {
+  .d-choice:has(.d-choice-input:disabled) {
     color: graytext;
     border-color: graytext;
   }
