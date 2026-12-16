@@ -42,6 +42,20 @@ one for a selected option. Retheme your buttons and the choices follow.
 > so it stays focusable and announced. That one line is the difference between
 > a control a keyboard user can operate and one they cannot.
 
+## Naming the group is not optional
+
+\`label\` or \`ariaLabel\`, and the types require one of them. A group with
+neither is a \`<fieldset>\` with no \`<legend>\`: announced as a group, with
+nothing saying what it is a group of. There is no third way in — nothing else
+this component accepts reaches the fieldset — so it is a compile error rather
+than a warning you find later.
+
+\`\`\`tsx
+<DChoiceGroup label="Main material" options={MATERIALS} />   // visible name
+<DChoiceGroup ariaLabel="Main material" options={MATERIALS} /> // named elsewhere
+<DChoiceGroup options={MATERIALS} />                         // does not compile
+\`\`\`
+
 ## Layout is yours
 
 A wrapping row, a three-column grid and a single scrolling line are the same
@@ -266,16 +280,32 @@ export const Colors: Story = {
 };
 
 /**
- * Three different things, and they do not look alike on purpose.
+ * Four different things, and they do not look alike on purpose.
  *
  * - **The whole group** — `disabled` on the component. It becomes a disabled
  *   `<fieldset>`, which is what disables the inputs; there is no per-input
  *   attribute to keep in sync.
  * - **One option out of stock** — `disabled` on that entry in `options`. The
  *   rest of the group stays live.
- * - **A locked choice** — the selected option is the disabled one. It still
- *   reads as chosen, because it is: the value is submitted, it just cannot be
- *   changed here.
+ * - **The chosen option disabled** — looks locked, and is not. See below.
+ * - **A locked choice** — disable every option *except* the chosen one.
+ *
+ * ## Disabled is not locked
+ *
+ * A disabled control is not a **successful** control, so the browser leaves it
+ * out of the form data. Disable the option that happens to be selected and the
+ * group arrives at the server empty, however plainly it reads as chosen on
+ * screen.
+ *
+ * In a radio group it does not even stay chosen. A radio group holds one
+ * value, and nothing exempts a disabled member from losing it: pick any other
+ * option and the disabled one is unchecked. With `multiple` it does stay
+ * ticked — a checkbox is its own control — but it still does not submit, which
+ * is also why a disabled option is not counted by `required`.
+ *
+ * Leaving the chosen option enabled and disabling the others says the same
+ * thing to the reader and is true: the value still submits, because that
+ * control is still successful, and there is nothing else to pick.
  */
 export const Disabled: Story = {
   args: { label: 'Main material', options: THREE },
@@ -283,7 +313,7 @@ export const Disabled: Story = {
     <div className="d-flex flex-column gap-5">
       <DChoiceGroup
         label="The whole group"
-        hint="disabled on the component"
+        hint="disabled on the component — and a disabled fieldset submits nothing"
         options={THREE}
         defaultValue="wool"
         disabled
@@ -299,8 +329,8 @@ export const Disabled: Story = {
         ]}
       />
       <DChoiceGroup
-        label="A locked choice"
-        hint="the selected option is the disabled one — still chosen, just not changeable"
+        label="The chosen option disabled"
+        hint="reads as chosen, is not submitted — and picking another option loses it"
         defaultValue="cotton"
         options={[
           { value: 'synthetic', label: 'Synthetic' },
@@ -308,11 +338,24 @@ export const Disabled: Story = {
           { value: 'cotton', label: 'Cotton', disabled: true },
         ]}
       />
+      <DChoiceGroup
+        label="A locked choice"
+        hint="the chosen option is the live one — it submits, and there is nothing else to pick"
+        defaultValue="cotton"
+        options={[
+          { value: 'synthetic', label: 'Synthetic', disabled: true },
+          { value: 'wool', label: 'Wool', disabled: true },
+          { value: 'cotton', label: 'Cotton' },
+        ]}
+      />
     </div>
   ),
 };
 
-/** The same three states with checkboxes, where more than one can be locked. */
+/**
+ * The same states with checkboxes, where a disabled box does keep its tick —
+ * it simply is not submitted with it, the same as any disabled control.
+ */
 export const DisabledMultiple: Story = {
   args: { label: 'Available sizes', options: THREE },
   render: () => (
@@ -331,7 +374,7 @@ export const DisabledMultiple: Story = {
       <DChoiceGroup
         multiple
         label="Some sizes unavailable"
-        hint="S is sold out; M is locked in and cannot be removed"
+        hint="S is sold out; M keeps its tick and cannot be removed — but is not submitted either"
         options={[
           { value: 's', label: 'S', disabled: true },
           { value: 'm', label: 'M', disabled: true },

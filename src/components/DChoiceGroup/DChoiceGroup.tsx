@@ -11,6 +11,7 @@ import classNames from 'classnames';
 import type { ReactNode } from 'react';
 
 import useControlledState from '../../hooks/useControlledState';
+import warnMissingGroupName from './warnMissingGroupName';
 import { useResponsiveProp } from '../../hooks/useResponsiveProp';
 
 import type { ResponsiveProp } from '../../hooks/useResponsiveProp';
@@ -21,6 +22,15 @@ export type DChoiceGroupOption = {
   value: string;
   /** What the reader sees. Text, or anything that fits on one line. */
   label: ReactNode;
+  /**
+   * Not pickable — and, like any disabled control, not *successful*: the
+   * browser leaves it out of the submitted form even when it is the checked
+   * one. A disabled radio does not even stay checked, because picking another
+   * option in the group unchecks it.
+   *
+   * To lock a value that still has to reach the server, disable the OTHER
+   * options and leave the chosen one enabled. See the `Disabled` story.
+   */
   disabled?: boolean;
 };
 
@@ -33,15 +43,16 @@ type CommonProps = BaseProps & {
    * the server expects a particular field name.
    */
   name?: string;
-  /** A visible name for the group. Also becomes its accessible name. */
-  label?: string;
-  /** Names the group when there is no visible `label`. */
-  ariaLabel?: string;
   /** Help text under the options. Announced with the group. */
   hint?: string;
   size?: ComponentSize | ResponsiveProp<ComponentSize>;
   color?: ComponentColor;
-  /** Disables the whole group. Individual options have their own `disabled`. */
+  /**
+   * Disables the whole group. Individual options have their own `disabled`.
+   *
+   * It renders a disabled `<fieldset>`, so nothing inside is submitted either
+   * — a group locked this way does not reach the server.
+   */
   disabled?: boolean;
   invalid?: boolean;
   /**
@@ -67,6 +78,35 @@ type CommonProps = BaseProps & {
   optionClassName?: string;
 };
 
+/*
+ * A group has to be named, so one of the two ways of naming it is required.
+ *
+ * Making both optional let `<DChoiceGroup options={…} />` typecheck into a
+ * `<fieldset>` with no `<legend>` and no `aria-label` — a group that assistive
+ * technology cannot announce, and nothing in the type system said so.
+ *
+ * It is required here rather than warned about at runtime because here it can
+ * be: nothing else reaches the fieldset. `dataAttributes` is typed to `data-*`
+ * only, so `aria-labelledby` and `title` — the escape hatches that keep
+ * `DButtonIcon` on a runtime warning — are not available to a consumer. With
+ * no third way to name the group, the two paths are the whole set.
+ *
+ * Both together stays legal: the visible label wins, and `ariaLabel` next to
+ * it is redundant rather than wrong.
+ */
+type NamingProps =
+  | {
+    /** A visible name for the group. Also becomes its accessible name. */
+    label: string;
+    /** Redundant when `label` is there: the visible name wins. */
+    ariaLabel?: string;
+  }
+  | {
+    label?: undefined;
+    /** Names the group when there is no visible `label`. */
+    ariaLabel: string;
+  };
+
 type SingleProps = {
   /** One option at a time: the inputs are radios. */
   multiple?: false;
@@ -83,7 +123,7 @@ type MultipleProps = {
   onChange?: (value: string[]) => void;
 };
 
-export type Props = CommonProps & (SingleProps | MultipleProps);
+export type Props = CommonProps & NamingProps & (SingleProps | MultipleProps);
 
 /**
  * A group of options that reads as a row of buttons and behaves as a set of
@@ -106,6 +146,14 @@ export type Props = CommonProps & (SingleProps | MultipleProps);
  * colour's own scale rather than from the solid button variant, because that
  * variant left three of the eight theme colours with a selection you could
  * not see. See the stylesheet.
+ *
+ * ## Naming the group is not optional
+ *
+ * `label` or `ariaLabel` — the type requires one, because there is no third
+ * way in. Without either, the group is a `<fieldset>` with no `<legend>`,
+ * which assistive technology announces as a group of nothing in particular.
+ * The props table below cannot show a requirement that spans two props, so it
+ * is written here instead.
  *
  * ## Layout is the consumer's
  *
@@ -140,6 +188,11 @@ export default function DChoiceGroup(
   const reactId = useId();
   const name = nameProp ?? reactId;
   const hintId = `${reactId}Hint`;
+
+  /* The type requires one of the two. This is for the callers it cannot see. */
+  if (process.env.NODE_ENV !== 'production' && !label && !ariaLabel) {
+    warnMissingGroupName(name);
+  }
 
   /*
    * One state for both shapes.

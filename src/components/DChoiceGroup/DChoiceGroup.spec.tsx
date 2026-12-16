@@ -8,6 +8,8 @@ import {
 import DChoiceGroup from '.';
 import { DChoiceGroup as DChoiceGroupFromEntry } from '../..';
 
+import type { DChoiceGroupProps } from '.';
+
 const MATERIALS = [
   { value: 'synthetic', label: 'Synthetic' },
   { value: 'wool', label: 'Wool' },
@@ -23,7 +25,7 @@ const inForm = (ui: React.ReactNode) => {
   };
 };
 
-describe('<DChoiceGroup />', () => {
+describe('<DChoiceGroup ariaLabel="Main material" />', () => {
   describe('Rendering', () => {
     /**
      * The whole premise: it looks like buttons, so the test that matters is
@@ -44,7 +46,7 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should put every input in the same group', () => {
-      render(<DChoiceGroup options={MATERIALS} name="material" />);
+      render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} name="material" />);
 
       screen.getAllByRole('radio').forEach((input) => {
         expect(input).toHaveAttribute('name', 'material');
@@ -52,7 +54,7 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should generate a name when none is given, so a group still groups', () => {
-      render(<DChoiceGroup options={MATERIALS} />);
+      render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} />);
       const names = screen.getAllByRole('radio').map((input) => input.getAttribute('name'));
 
       expect(new Set(names).size).toBe(1);
@@ -68,7 +70,7 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should bind each label to its own input', () => {
-      render(<DChoiceGroup options={MATERIALS} />);
+      render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} />);
 
       // Clicking the label is the only way a pointer reaches the input, which
       // is clipped out of sight.
@@ -80,7 +82,7 @@ describe('<DChoiceGroup />', () => {
 
   describe('Selection', () => {
     it('should keep one choice at a time', () => {
-      render(<DChoiceGroup options={MATERIALS} defaultValue="wool" />);
+      render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} defaultValue="wool" />);
 
       fireEvent.click(screen.getByRole('radio', { name: 'Cotton' }));
 
@@ -89,7 +91,7 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should accumulate choices when multiple', () => {
-      render(<DChoiceGroup multiple options={MATERIALS} defaultValue={['wool']} />);
+      render(<DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} defaultValue={['wool']} />);
 
       fireEvent.click(screen.getByRole('checkbox', { name: 'Cotton' }));
 
@@ -98,7 +100,7 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should drop a choice that is clicked again when multiple', () => {
-      render(<DChoiceGroup multiple options={MATERIALS} defaultValue={['wool', 'cotton']} />);
+      render(<DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} defaultValue={['wool', 'cotton']} />);
 
       fireEvent.click(screen.getByRole('checkbox', { name: 'Wool' }));
 
@@ -107,7 +109,7 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should start with nothing chosen', () => {
-      render(<DChoiceGroup options={MATERIALS} />);
+      render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} />);
 
       screen.getAllByRole('radio').forEach((input) => expect(input).not.toBeChecked());
     });
@@ -116,7 +118,7 @@ describe('<DChoiceGroup />', () => {
   describe('Callbacks', () => {
     it('should report a single choice as a string', () => {
       const onChange = jest.fn();
-      render(<DChoiceGroup options={MATERIALS} onChange={onChange} />);
+      render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} onChange={onChange} />);
 
       fireEvent.click(screen.getByRole('radio', { name: 'Cotton' }));
 
@@ -125,7 +127,7 @@ describe('<DChoiceGroup />', () => {
 
     it('should report multiple choices as an array', () => {
       const onChange = jest.fn();
-      render(<DChoiceGroup multiple options={MATERIALS} defaultValue={['wool']} onChange={onChange} />);
+      render(<DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} defaultValue={['wool']} onChange={onChange} />);
 
       fireEvent.click(screen.getByRole('checkbox', { name: 'Cotton' }));
 
@@ -139,7 +141,7 @@ describe('<DChoiceGroup />', () => {
         const [material, setMaterial] = useState('wool');
         return (
           <>
-            <DChoiceGroup options={MATERIALS} value={material} onChange={setMaterial} />
+            <DChoiceGroup ariaLabel="Main material" options={MATERIALS} value={material} onChange={setMaterial} />
             <button type="button" onClick={() => setMaterial('synthetic')}>reset</button>
           </>
         );
@@ -152,7 +154,7 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should keep its own state when uncontrolled', () => {
-      render(<DChoiceGroup options={MATERIALS} defaultValue="wool" />);
+      render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} defaultValue="wool" />);
 
       fireEvent.click(screen.getByRole('radio', { name: 'Synthetic' }));
 
@@ -166,14 +168,14 @@ describe('<DChoiceGroup />', () => {
      * for — there is no `md`, so there is no `.d-choice-group-md` either.
      */
     it('should carry no size modifier when none is given', () => {
-      const { container } = render(<DChoiceGroup options={MATERIALS} />);
+      const { container } = render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} />);
       const classes = [...(container.querySelector('.d-choice-group')?.classList ?? [])];
 
       expect(classes.filter((name) => /^d-choice-group-(sm|md|lg)$/.test(name))).toEqual([]);
     });
 
     it.each(['sm', 'lg'] as const)('should apply the %s modifier', (size) => {
-      const { container } = render(<DChoiceGroup options={MATERIALS} size={size} />);
+      const { container } = render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} size={size} />);
 
       expect(container.querySelector('.d-choice-group')).toHaveClass(`d-choice-group-${size}`);
     });
@@ -184,7 +186,7 @@ describe('<DChoiceGroup />', () => {
      * applying a modifier built out of it.
      */
     it('should survive a responsive size with no breakpoints available', () => {
-      const { container } = render(<DChoiceGroup options={MATERIALS} size={{ xs: 'sm', lg: 'lg' }} />);
+      const { container } = render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} size={{ xs: 'sm', lg: 'lg' }} />);
       const group = container.querySelector('.d-choice-group');
 
       expect(group).not.toHaveClass('d-choice-group-undefined');
@@ -194,13 +196,13 @@ describe('<DChoiceGroup />', () => {
 
   describe('Colour', () => {
     it('should default to primary', () => {
-      const { container } = render(<DChoiceGroup options={MATERIALS} />);
+      const { container } = render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} />);
 
       expect(container.querySelector('.d-choice-group')).toHaveClass('d-choice-group-primary');
     });
 
     it('should take the colour it is given', () => {
-      const { container } = render(<DChoiceGroup options={MATERIALS} color="secondary" />);
+      const { container } = render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} color="secondary" />);
 
       expect(container.querySelector('.d-choice-group')).toHaveClass('d-choice-group-secondary');
     });
@@ -209,7 +211,7 @@ describe('<DChoiceGroup />', () => {
   describe('Disabled', () => {
     /** A disabled fieldset disables its controls natively. */
     it('should disable every option when the group is disabled', () => {
-      render(<DChoiceGroup options={MATERIALS} disabled />);
+      render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} disabled />);
 
       screen.getAllByRole('radio').forEach((input) => expect(input).toBeDisabled());
     });
@@ -217,6 +219,7 @@ describe('<DChoiceGroup />', () => {
     it('should disable a single option', () => {
       render(
         <DChoiceGroup
+          ariaLabel="Main material"
           options={[...MATERIALS, { value: 'silk', label: 'Silk', disabled: true }]}
         />,
       );
@@ -228,6 +231,7 @@ describe('<DChoiceGroup />', () => {
     it('should leave the rest of the group usable', () => {
       render(
         <DChoiceGroup
+          ariaLabel="Main material"
           options={[
             { value: 'synthetic', label: 'Synthetic' },
             { value: 'wool', label: 'Wool' },
@@ -242,14 +246,17 @@ describe('<DChoiceGroup />', () => {
     });
 
     /**
-     * A locked choice: the selected option is the disabled one. It is still
-     * the group's value — it simply cannot be changed from here — so it must
-     * not be quietly dropped.
+     * A disabled option that is the chosen one still reads as chosen, and is
+     * not quietly dropped from the component's own state on mount.
+     *
+     * That is as far as it goes: it is not the submitted value, and in a radio
+     * group it does not survive another pick. See `and native submission`.
      */
     it('should keep a disabled option selected', () => {
       const onChange = jest.fn();
       render(
         <DChoiceGroup
+          ariaLabel="Main material"
           defaultValue="cotton"
           onChange={onChange}
           options={[
@@ -268,6 +275,7 @@ describe('<DChoiceGroup />', () => {
       const onChange = jest.fn();
       render(
         <DChoiceGroup
+          ariaLabel="Main material"
           defaultValue="wool"
           onChange={onChange}
           options={[
@@ -287,6 +295,7 @@ describe('<DChoiceGroup />', () => {
     it('should keep disabled checkboxes selected when multiple', () => {
       render(
         <DChoiceGroup
+          ariaLabel="Main material"
           multiple
           defaultValue={['m', 'l']}
           options={[
@@ -301,11 +310,117 @@ describe('<DChoiceGroup />', () => {
       expect(screen.getByRole('checkbox', { name: 'S' })).not.toBeChecked();
       expect(screen.getByRole('checkbox', { name: 'L' })).toBeChecked();
     });
+
+    /**
+     * What `disabled` costs on the wire, which is the part a reader cannot see.
+     *
+     * A disabled control is not a *successful* control, so the browser leaves
+     * it out of the form data — being the checked one changes nothing. The
+     * docs used to call a disabled selected option a locked value that is
+     * still submitted; it is neither, and these pin both halves.
+     */
+    describe('and native submission', () => {
+      const LOCKABLE = [
+        { value: 'synthetic', label: 'Synthetic' },
+        { value: 'wool', label: 'Wool' },
+        { value: 'cotton', label: 'Cotton' },
+      ];
+      const submitted = (form: HTMLFormElement) => [...new FormData(form).entries()];
+
+      it('should leave a disabled selected option out of the form data', () => {
+        const { form } = inForm(
+          <DChoiceGroup
+            ariaLabel="Main material"
+            name="material"
+            defaultValue="cotton"
+            options={[...LOCKABLE.slice(0, 2), { ...LOCKABLE[2], disabled: true }]}
+          />,
+        );
+
+        expect(screen.getByRole('radio', { name: 'Cotton' })).toBeChecked();
+        expect(submitted(form)).toEqual([]);
+      });
+
+      /* A radio group holds one value, and a disabled member does not keep it. */
+      it('should lose a disabled radio selection when another option is picked', () => {
+        const { form } = inForm(
+          <DChoiceGroup
+            ariaLabel="Main material"
+            name="material"
+            defaultValue="cotton"
+            options={[...LOCKABLE.slice(0, 2), { ...LOCKABLE[2], disabled: true }]}
+          />,
+        );
+
+        fireEvent.click(screen.getByRole('radio', { name: 'Wool' }));
+
+        expect(screen.getByRole('radio', { name: 'Cotton' })).not.toBeChecked();
+        expect(submitted(form)).toEqual([['material', 'wool']]);
+      });
+
+      /* A checkbox is its own control, so it keeps the tick — and still does
+         not submit with it. */
+      it('should keep a disabled box ticked and still not submit it', () => {
+        const { form } = inForm(
+          <DChoiceGroup
+            multiple
+            ariaLabel="Main material"
+            name="material"
+            defaultValue={['cotton']}
+            options={[...LOCKABLE.slice(0, 2), { ...LOCKABLE[2], disabled: true }]}
+          />,
+        );
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Wool' }));
+
+        expect(screen.getByRole('checkbox', { name: 'Cotton' })).toBeChecked();
+        expect(submitted(form)).toEqual([['material', 'wool']]);
+      });
+
+      /* The shape the docs now recommend: lock by disabling the OTHERS. */
+      it('should submit a value locked by disabling the other options', () => {
+        const { form } = inForm(
+          <DChoiceGroup
+            ariaLabel="Main material"
+            name="material"
+            defaultValue="cotton"
+            options={[
+              { ...LOCKABLE[0], disabled: true },
+              { ...LOCKABLE[1], disabled: true },
+              LOCKABLE[2],
+            ]}
+          />,
+        );
+
+        expect(submitted(form)).toEqual([['material', 'cotton']]);
+
+        /* Through the label, which is the only part a reader can reach. */
+        fireEvent.click(screen.getByText('Wool'));
+
+        expect(submitted(form)).toEqual([['material', 'cotton']]);
+      });
+
+      /* A disabled fieldset bars everything inside it, selection included. */
+      it('should submit nothing when the whole group is disabled', () => {
+        const { form } = inForm(
+          <DChoiceGroup
+            ariaLabel="Main material"
+            name="material"
+            defaultValue="cotton"
+            options={LOCKABLE}
+            disabled
+          />,
+        );
+
+        expect(screen.getByRole('radio', { name: 'Cotton' })).toBeChecked();
+        expect(submitted(form)).toEqual([]);
+      });
+    });
   });
 
   describe('Form state', () => {
     it('should mark the group invalid', () => {
-      const { container } = render(<DChoiceGroup options={MATERIALS} invalid />);
+      const { container } = render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} invalid />);
 
       expect(container.querySelector('.d-choice-group')).toHaveAttribute('data-invalid');
       screen.getAllByRole('radio').forEach((input) => {
@@ -314,7 +429,7 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should require a radio group through its inputs', () => {
-      render(<DChoiceGroup options={MATERIALS} required />);
+      render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} required />);
 
       screen.getAllByRole('radio').forEach((input) => expect(input).toBeRequired());
     });
@@ -324,7 +439,7 @@ describe('<DChoiceGroup />', () => {
      * is never what a required group means.
      */
     it('should not require every checkbox when multiple', () => {
-      render(<DChoiceGroup multiple options={MATERIALS} required />);
+      render(<DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} required />);
 
       screen.getAllByRole('checkbox').forEach((input) => expect(input).not.toBeRequired());
     });
@@ -335,14 +450,14 @@ describe('<DChoiceGroup />', () => {
      * nothing chosen, which is the combination silently doing nothing.
      */
     it('should block an empty required multi-select', () => {
-      const { form } = inForm(<DChoiceGroup multiple options={MATERIALS} required />);
+      const { form } = inForm(<DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} required />);
 
       expect(form.checkValidity()).toBe(false);
     });
 
     it('should release the constraint once something is chosen', () => {
       const { form } = inForm(
-        <DChoiceGroup multiple options={MATERIALS} required defaultValue={['wool']} />,
+        <DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} required defaultValue={['wool']} />,
       );
 
       expect(form.checkValidity()).toBe(true);
@@ -351,6 +466,7 @@ describe('<DChoiceGroup />', () => {
     it('should carry the constraint on an option that can hold it', () => {
       const { container } = render(
         <DChoiceGroup
+          ariaLabel="Main material"
           multiple
           required
           options={[
@@ -370,7 +486,7 @@ describe('<DChoiceGroup />', () => {
 
     it('should use the message it is given', () => {
       const { container } = render(
-        <DChoiceGroup multiple options={MATERIALS} required requiredMessage="Pick a material" />,
+        <DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} required requiredMessage="Pick a material" />,
       );
 
       expect((container.querySelector('input') as HTMLInputElement).validationMessage)
@@ -378,14 +494,14 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should not constrain a multi-select that is not required', () => {
-      const { form } = inForm(<DChoiceGroup multiple options={MATERIALS} />);
+      const { form } = inForm(<DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} />);
 
       expect(form.checkValidity()).toBe(true);
     });
 
     /** A disabled group cannot be filled in, so it must not block the form. */
     it('should not block the form when the group is disabled', () => {
-      const { form } = inForm(<DChoiceGroup multiple options={MATERIALS} required disabled />);
+      const { form } = inForm(<DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} required disabled />);
 
       expect(form.checkValidity()).toBe(true);
     });
@@ -404,11 +520,12 @@ describe('<DChoiceGroup />', () => {
 
       it('should keep blocking when the constraint moves to another option', () => {
         const { form, rerender } = inForm(
-          <DChoiceGroup multiple required options={PAIR} />,
+          <DChoiceGroup ariaLabel="Main material" multiple required options={PAIR} />,
         );
         expect(form.checkValidity()).toBe(false);
 
         rerender(<DChoiceGroup
+          ariaLabel="Main material"
           multiple
           required
           options={[{ value: 'linen', label: 'Linen' }, { value: 'denim', label: 'Denim' }]}
@@ -429,11 +546,12 @@ describe('<DChoiceGroup />', () => {
        */
       it('should not leave the error behind on the option it left', () => {
         const { form, rerender } = inForm(
-          <DChoiceGroup multiple required options={[PAIR[1]]} />,
+          <DChoiceGroup ariaLabel="Main material" multiple required options={[PAIR[1]]} />,
         );
         expect(form.checkValidity()).toBe(false);
 
         rerender(<DChoiceGroup
+          ariaLabel="Main material"
           multiple
           required
           value={['wool']}
@@ -453,6 +571,7 @@ describe('<DChoiceGroup />', () => {
       it('should block again when the chosen option is taken away', () => {
         const { form, rerender } = inForm(
           <DChoiceGroup
+            ariaLabel="Main material"
             multiple
             required
             value={['wool']}
@@ -463,6 +582,7 @@ describe('<DChoiceGroup />', () => {
         expect(form.checkValidity()).toBe(true);
 
         rerender(<DChoiceGroup
+          ariaLabel="Main material"
           multiple
           required
           value={['wool']}
@@ -476,11 +596,12 @@ describe('<DChoiceGroup />', () => {
       /** Nothing can hold the constraint, so it must not block the form. */
       it('should stop blocking when every option becomes disabled', () => {
         const { form, rerender } = inForm(
-          <DChoiceGroup multiple required options={PAIR} />,
+          <DChoiceGroup ariaLabel="Main material" multiple required options={PAIR} />,
         );
         expect(form.checkValidity()).toBe(false);
 
         rerender(<DChoiceGroup
+          ariaLabel="Main material"
           multiple
           required
           options={PAIR.map((option) => ({ ...option, disabled: true }))}
@@ -526,7 +647,7 @@ describe('<DChoiceGroup />', () => {
       .map((input) => input.value);
 
     it('should put an uncontrolled group back to its defaultValue', async () => {
-      const form = withReset(<DChoiceGroup options={MATERIALS} defaultValue="wool" />);
+      const form = withReset(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} defaultValue="wool" />);
       fireEvent.click(screen.getByRole('radio', { name: 'Cotton' }));
       expect(chosen()).toEqual(['cotton']);
 
@@ -546,7 +667,7 @@ describe('<DChoiceGroup />', () => {
         const [, force] = useState(0);
         return (
           <form>
-            <DChoiceGroup options={MATERIALS} defaultValue="wool" />
+            <DChoiceGroup ariaLabel="Main material" options={MATERIALS} defaultValue="wool" />
             <button type="button" onClick={() => force((tick) => tick + 1)}>bump</button>
           </form>
         );
@@ -563,7 +684,7 @@ describe('<DChoiceGroup />', () => {
 
     it('should tell the consumer the value changed', async () => {
       const onChange = jest.fn();
-      const form = withReset(<DChoiceGroup options={MATERIALS} defaultValue="wool" onChange={onChange} />);
+      const form = withReset(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} defaultValue="wool" onChange={onChange} />);
       fireEvent.click(screen.getByRole('radio', { name: 'Cotton' }));
       onChange.mockClear();
 
@@ -575,7 +696,7 @@ describe('<DChoiceGroup />', () => {
 
     it('should say nothing when the reset changes nothing', async () => {
       const onChange = jest.fn();
-      const form = withReset(<DChoiceGroup options={MATERIALS} defaultValue="wool" onChange={onChange} />);
+      const form = withReset(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} defaultValue="wool" onChange={onChange} />);
 
       form.reset();
       await settle();
@@ -584,7 +705,7 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should empty an uncontrolled multi-select back to its defaultValue', async () => {
-      const form = withReset(<DChoiceGroup multiple options={MATERIALS} defaultValue={['wool']} />);
+      const form = withReset(<DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} defaultValue={['wool']} />);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Cotton' }));
       expect(chosen('checkbox')).toEqual(['wool', 'cotton']);
 
@@ -600,7 +721,7 @@ describe('<DChoiceGroup />', () => {
      * nothing chosen.
      */
     it('should block a required multi-select again after a reset empties it', async () => {
-      const form = withReset(<DChoiceGroup multiple required options={MATERIALS} />);
+      const form = withReset(<DChoiceGroup ariaLabel="Main material" multiple required options={MATERIALS} />);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Cotton' }));
       expect(form.checkValidity()).toBe(true);
 
@@ -621,7 +742,7 @@ describe('<DChoiceGroup />', () => {
         const [material, setMaterial] = useState('cotton');
         return (
           <form>
-            <DChoiceGroup options={MATERIALS} value={material} onChange={setMaterial} />
+            <DChoiceGroup ariaLabel="Main material" options={MATERIALS} value={material} onChange={setMaterial} />
           </form>
         );
       }
@@ -635,7 +756,7 @@ describe('<DChoiceGroup />', () => {
     });
 
     it('should survive a group that is not inside a form', () => {
-      expect(() => render(<DChoiceGroup options={MATERIALS} defaultValue="wool" />)).not.toThrow();
+      expect(() => render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} defaultValue="wool" />)).not.toThrow();
       expect(chosen()).toEqual(['wool']);
     });
   });
@@ -644,6 +765,7 @@ describe('<DChoiceGroup />', () => {
     it('should pass a class to the options container and to each option', () => {
       const { container } = render(
         <DChoiceGroup
+          ariaLabel="Main material"
           options={MATERIALS}
           optionsClassName="grid gap-2"
           optionClassName="g-col-4"
@@ -654,6 +776,55 @@ describe('<DChoiceGroup />', () => {
       container.querySelectorAll('.d-choice').forEach((option) => {
         expect(option).toHaveClass('g-col-4');
       });
+    });
+  });
+
+  /**
+   * A group with no name is a `<fieldset>` with no `<legend>`: announced as a
+   * group, with nothing saying what it is a group of.
+   *
+   * `label` or `ariaLabel` is required by the type, so TypeScript stops this
+   * before it runs. The cast below is the point of the test — it stands in for
+   * the callers the type cannot reach, which is who the warning is for.
+   */
+  describe('Accessible name', () => {
+    const unnamed = (name: string) => (
+      { options: MATERIALS, name } as unknown as DChoiceGroupProps
+    );
+
+    it('should warn when the group has no name at all', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      render(<DChoiceGroup {...unnamed('unnamed-once')} />);
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('has no accessible name'));
+      warn.mockRestore();
+    });
+
+    /* Once per group, not once per render: a re-render is not a second group. */
+    it('should warn once however often the same group renders', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const { rerender } = render(<DChoiceGroup {...unnamed('unnamed-twice')} />);
+      rerender(<DChoiceGroup {...unnamed('unnamed-twice')} />);
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
+
+    const named: [string, DChoiceGroupProps][] = [
+      ['label', { options: MATERIALS, label: 'Main material' }],
+      ['ariaLabel', { options: MATERIALS, ariaLabel: 'Main material' }],
+    ];
+
+    it.each(named)('should not warn when named with %s', (_, props) => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      render(<DChoiceGroup {...props} />);
+
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
     });
   });
 });
