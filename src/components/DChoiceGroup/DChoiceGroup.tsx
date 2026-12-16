@@ -279,7 +279,7 @@ export default function DChoiceGroup(
   /* Counted against what is on screen, not against what state remembers. */
   const selectedCount = useMemo(() => (
     options.reduce((total, option) => (
-      current.includes(option.value) ? total + 1 : total
+      !option.disabled && current.includes(option.value) ? total + 1 : total
     ), 0)
   ), [current, options]);
 
