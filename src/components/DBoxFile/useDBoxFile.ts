@@ -110,24 +110,37 @@ export default function useDBoxFile(props: DBoxFileProps) {
     }
   }, [rootRef, autoFocus, disabled]);
 
+  // Refs keep inline callbacks from re-triggering the preload effect
+  const onLoadRef = useRef(onLoad);
+  const onErrorRef = useRef(onError);
   useEffect(() => {
-    if (!preloadUrls || !preloadUrls.length) return;
+    onLoadRef.current = onLoad;
+    onErrorRef.current = onError;
+  }, [onLoad, onError]);
+
+  // Keyed by content so a new array with the same URLs doesn't refetch
+  const preloadKey = JSON.stringify(preloadUrls ?? []);
+
+  useEffect(() => {
+    const urls = JSON.parse(preloadKey) as string[];
+    if (!urls.length) return undefined;
+    let cancelled = false;
     // eslint-disable-next-line no-void
     void (async () => {
-      const [accepted, errors] = await urlsToFiles(preloadUrls);
+      const [accepted, errors] = await urlsToFiles(urls);
+      if (cancelled) return;
       if (accepted.length) {
         setFiles(accepted);
-        onLoad?.(accepted);
+        onLoadRef.current?.(accepted);
       }
       if (errors.length) {
-        onError?.(new Error(errors.map((e) => e.message).join(', ')));
+        onErrorRef.current?.(new Error(errors.map((e) => e.message).join(', ')));
       }
     })();
-  }, [
-    preloadUrls,
-    onError,
-    onLoad,
-  ]);
+    return () => {
+      cancelled = true;
+    };
+  }, [preloadKey]);
 
   const processFiles = useCallback((inputFiles: File[], event?: Event) => {
     let acceptedFiles: File[] = [];

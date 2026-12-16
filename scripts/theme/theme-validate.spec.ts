@@ -444,6 +444,9 @@ const SECTIONED_THEME = {
         '--bs-tertiary-bg-rgb': 'var(--bs-gray-900-rgb)',
         '--bs-secondary-color-rgb': 'var(--bs-white-rgb)',
         '--bs-label-color': 'rgb(var(--bs-gray-100-rgb))',
+        // El hint sigue leyendo el gris que el raíz resolvió, así que la zona
+        // tiene que moverlo; ahora le basta con su propia variable.
+        '--bs-form-text-color': 'rgb(var(--bs-gray-300-rgb))',
         '--bs-link-color-rgb': 'var(--bs-primary-200-rgb)',
         '--bs-link-hover-color-rgb': 'var(--bs-primary-100-rgb)',
         '--bs-btn-outline-primary-color': 'rgb(var(--bs-primary-200-rgb))',
@@ -473,14 +476,6 @@ const SECTIONED_THEME = {
         // claro de la zona cae encima.
         selector: '.card',
         vars: { '--bs-card-bg': 'rgb(var(--bs-body-bg-rgb))' },
-      }, {
-        // El campo conserva el blanco de la librería, así que aquí el texto
-        // vuelve a ser oscuro.
-        selector: '.form-control, .form-select',
-        vars: { '--bs-body-color': 'rgb(var(--bs-gray-900-rgb))' },
-      }, {
-        selector: '.form-text',
-        vars: { '--bs-gray-500': 'rgb(var(--bs-gray-300-rgb))' },
       }],
     },
   },
@@ -3841,7 +3836,7 @@ describe('theme-validate — la zona pegada al selector (#1301)', () => {
     }));
 
     expect(findings(result, 'contraste-nav-pills')).toEqual([]);
-    expect(rules(result)).toEqual(['contraste-horneado x3']);
+    expect(rules(result)).toEqual(['contraste-horneado x1']);
     // El estado global ya no es 0: la zona, al no declararlos, arrastra los
     // pares horneados de sus componentes. Lo que mide este caso es la pastilla.
     expect(result.status).toBe(1);
@@ -3961,7 +3956,7 @@ describe('theme-validate — la zona pegada al selector (#1301)', () => {
     const result = validateStrict(css);
 
     expect(findings(result, 'contraste-nav-pills')).toEqual([]);
-    expect(rules(result)).toEqual(['contraste-horneado x3']);
+    expect(rules(result)).toEqual(['contraste-horneado x1']);
     // El estado global ya no es 0: la zona, al no declararlos, arrastra los
     // pares horneados de sus componentes. Lo que mide este caso es la pastilla.
     expect(result.status).toBe(1);
@@ -4027,7 +4022,7 @@ describe('theme-validate — la zona pegada al selector (#1301)', () => {
     const result = validateStrict(css);
 
     expect(findings(result, 'contraste-nav-pills')).toEqual([]);
-    expect(rules(result)).toEqual(['contraste-horneado x3']);
+    expect(rules(result)).toEqual(['contraste-horneado x1']);
     // El estado global ya no es 0: la zona, al no declararlos, arrastra los
     // pares horneados de sus componentes. Lo que mide este caso es la pastilla.
     expect(result.status).toBe(1);
@@ -4061,7 +4056,7 @@ describe('theme-validate — la zona pegada al selector (#1301)', () => {
     expect(findings(result, 'contraste-nav-pills')).toEqual([
       expect.stringMatching(/^error contraste-nav-pills: .*1\.00:1/),
     ]);
-    expect(rules(result)).toEqual(['contraste-horneado x3', 'contraste-nav-pills x1']);
+    expect(rules(result)).toEqual(['contraste-horneado x1', 'contraste-nav-pills x1']);
     expect(result.status).toBe(1);
   });
 
@@ -4136,6 +4131,7 @@ describe('theme-validate — una hoja de sólo zonas', () => {
       '  --bs-link-color-rgb: var(--bs-primary-200-rgb);',
       '  --bs-link-color: rgb(var(--bs-link-color-rgb));',
       '  --bs-label-color: rgb(var(--bs-gray-100-rgb));',
+      '  --bs-form-text-color: rgb(var(--bs-gray-300-rgb));',
       // El contorno no pinta fondo: su texto va contra la superficie de la zona.
       ...['primary', 'secondary', 'success', 'info', 'warning', 'danger'].map(
         (role) => `  --bs-btn-outline-${role}-color: rgb(var(--bs-${role}-200-rgb));`,
@@ -4149,19 +4145,11 @@ describe('theme-validate — una hoja de sólo zonas', () => {
       '  --bs-list-group-action-color: rgb(var(--bs-body-color-rgb));',
       '}',
       '',
-      // Componentes con fondo propio: el suyo lo pinta la librería y sigue
-      // siendo claro, así que o baja el fondo o vuelve a oscurecer el texto.
+      // La tarjeta pinta su propio fondo claro y la librería lo fija en su
+      // selector: hay que bajarlo ahí. Los campos no hacen falta: leen
+      // --bs-input-bg y --bs-input-color, que el raíz resuelve.
       '[data-bs-theme="oscura"] .card {',
       '  --bs-card-bg: rgb(var(--bs-body-bg-rgb));',
-      '}',
-      '',
-      '[data-bs-theme="oscura"] .form-control,',
-      '[data-bs-theme="oscura"] .form-select {',
-      '  --bs-body-color: rgb(33, 41, 51);',
-      '}',
-      '',
-      '[data-bs-theme="oscura"] .form-text {',
-      '  --bs-gray-500: rgb(var(--bs-gray-300-rgb));',
       '}',
       '',
       // La librería fija --bs-nav-link-color en `.nav`, así que el bloque de la
@@ -4321,24 +4309,31 @@ describe('theme-validate — los componentes que una zona no arrastra (#1375)', 
     expect(result.status).toBe(1);
   });
 
-  it('sin el bloque de los campos, el texto claro cae sobre el blanco de la librería', () => {
-    const result = validateStrict(withoutFix({ block: '.form-control, .form-select' }));
+  /*
+   * Desde #1276 el campo lee --bs-input-bg y --bs-input-color, que el raíz
+   * resuelve con la rampa del tema claro: una zona oscura que no los toque lo
+   * deja blanco con texto oscuro, legible, y no hay nada que reportar. Lo que
+   * sí se mide es la zona que mueve una cara y se deja la otra.
+   */
+  it('una zona que oscurece el fondo del campo y no su texto queda reportada', () => {
+    const result = validateStrict(withoutFix(
+      {},
+      [{ selector: '.form-control', vars: { '--bs-input-bg': 'rgb(var(--bs-gray-900-rgb))' } }],
+    ));
     expect(findings(result)).toEqual([
       expect.stringMatching(
-        /^error contraste-horneado: "\.form-control dentro de \[data-bs-theme="oscura"\]": 1\.00:1 entre --bs-body-color .* y --bs-white /,
-      ),
-      expect.stringMatching(
-        /^error contraste-horneado: "\.form-select dentro de \[data-bs-theme="oscura"\]": 1\.00:1 entre --bs-body-color .* y --bs-white /,
+        /^error contraste-horneado: "\.form-control dentro de \[data-bs-theme="oscura"\]": \d\.\d\d:1 entre --bs-input-color .* y --bs-input-bg /,
       ),
     ]);
+    expect(result.stderr).toContain('Declara --bs-input-color dentro de la zona "oscura"');
     expect(result.status).toBe(1);
   });
 
-  it('sin el bloque .form-text, el texto de ayuda se queda en el gris global', () => {
-    const result = validateStrict(withoutFix({ block: '.form-text' }));
+  it('sin --bs-form-text-color, el texto de ayuda se queda en el gris del raíz', () => {
+    const result = validateStrict(withoutFix({ variable: '--bs-form-text-color' }));
     expect(findings(result)).toEqual([
       expect.stringMatching(
-        /^error contraste-horneado: "\.form-text dentro de \[data-bs-theme="oscura"\]": \d\.\d\d:1 entre --bs-gray-500 /,
+        /^error contraste-horneado: "\.form-text dentro de \[data-bs-theme="oscura"\]": \d\.\d\d:1 entre --bs-form-text-color \(--bs-gray-500-rgb\)/,
       ),
     ]);
     expect(result.status).toBe(1);
@@ -4531,8 +4526,6 @@ describe('theme-validate — los componentes que una zona no arrastra (#1375)', 
       .map((f) => f.replace(/^error contraste-horneado: "([^"]+) dentro de .*/, '$1'));
     expect(bakedComponents).toEqual(expect.arrayContaining([
       '.card',
-      '.form-control',
-      '.form-select',
       '.form-label',
       '.form-check-label',
       '.form-text',
@@ -4545,6 +4538,11 @@ describe('theme-validate — los componentes que una zona no arrastra (#1375)', 
       '.btn-outline-warning',
       '.btn-outline-danger',
     ]));
+    // El campo y el select ya no están en la lista: leen --bs-input-bg y
+    // --bs-input-color, que el raíz resuelve, y la zona que no los declara los
+    // deja como en el tema claro en vez de dejarlos ilegibles (#1276).
+    expect(bakedComponents).not.toContain('.form-control');
+    expect(bakedComponents).not.toContain('.form-select');
     expect(result.status).toBe(1);
   });
 
@@ -4584,7 +4582,7 @@ describe('theme-validate — los componentes que una zona no arrastra (#1375)', 
     expect(findings(result)).toEqual([
       expect.stringMatching(/^error contraste-enlace-zona: Zona "oscura": el enlace da 2\.81:1/),
       ...[
-        '.card', '.form-control', '.form-select', '.form-label', '.form-check-label',
+        '.card', '.form-label', '.form-check-label',
         '.form-text', '.nav-link', '.text-body-secondary',
         '.btn-outline-primary', '.btn-outline-secondary', '.btn-outline-success',
         '.btn-outline-info', '.btn-outline-warning', '.btn-outline-danger',
@@ -4929,5 +4927,96 @@ describe('known-tokens.json al día con el CSS compilado (#1311)', () => {
     (fs.existsSync(compiled) ? it : it.skip)('el inventario versionado coincide con dist/css/dynamic-ui.css', () => {
       expect(run(BUILD, ['--check', compiled]).status).toBe(0);
     });
+  });
+});
+
+describe('theme-validate — una regla que agrupa varias zonas se valida como zona (#1313)', () => {
+  // El navegador aplica `[data-bs-theme="a"],\n[data-bs-theme="b"] { … }` a las
+  // dos zonas. El validador tiene que ver lo mismo que si estuvieran escritas
+  // por separado: mismos hallazgos, misma cuenta y mismo código de salida.
+  const ZONES = ['clara', 'oscura'];
+  const zoneSelector = (zone: string) => `[data-bs-theme="${zone}"]`;
+  const rule = (selector: string, body: string) => `\n${selector} {\n${body}\n}\n`;
+  const separated = (body: string) => ZONES.map((zone) => rule(zoneSelector(zone), body)).join('');
+  const grouped = (body: string) => rule(ZONES.map(zoneSelector).join(',\n'), body);
+
+  /**
+   * Todo lo que dice una salida: los hallazgos, el reparto por regla y los
+   * tripletes sin wrapper. `findings` deja fuera `wrapper-faltante-zona`, así
+   * que sin `wrappers` la comparación se saltaría justo una de las reglas que
+   * el issue nombra.
+   */
+  const report = (css: string) => {
+    const result = validateStrict(css);
+    return {
+      status: result.status,
+      findings: findings(result).sort(),
+      rules: rules(result),
+      wrappers: missingWrappers(result).sort(),
+    };
+  };
+
+  /** La variante agrupada dice lo mismo que la separada, y las dos dicen algo. */
+  const sameAsSeparated = (body: string) => {
+    const base = expandCss(MINIMAL_THEME);
+    const apart = report(base + separated(body));
+    // Sin esto la igualdad se cumpliría también con las dos variantes mudas,
+    // que es exactamente el fallo que el issue describe.
+    expect(apart.findings.length + apart.wrappers.length).toBeGreaterThan(0);
+    expect(report(base + grouped(body))).toEqual(apart);
+    return apart;
+  };
+
+  it('triplete: el formato se revisa en cada zona de la lista', () => {
+    const apart = sameAsSeparated('  --bs-secondary-bg-rgb: #333;');
+    expect(apart.rules).toEqual(['triplete x2']);
+  });
+
+  it('ciclo: una variable que se referencia a sí misma se reporta en cada zona', () => {
+    const apart = sameAsSeparated('  --bs-secondary-bg-rgb: var(--bs-secondary-bg-rgb);');
+    // El ciclo deja además la variable sin resolver en las dos zonas.
+    expect(apart.rules).toEqual(['ciclo x2', 'contraste-irresoluble x2']);
+  });
+
+  it('contraste y wrapper-faltante-zona: una zona ilegible lo es en las dos', () => {
+    const apart = sameAsSeparated(
+      '  --bs-body-bg-rgb: 17, 24, 39;\n  --bs-body-color-rgb: 30, 35, 45;',
+    );
+    expect(apart.rules).toContain('contraste-zona x2');
+    expect(apart.wrappers).toEqual(['--bs-body-bg-rgb', '--bs-body-bg-rgb', '--bs-body-color-rgb', '--bs-body-color-rgb']);
+    expect(apart.status).toBe(1);
+  });
+
+  it('contraste-horneado: los componentes de la zona se miden en las dos', () => {
+    const apart = sameAsSeparated(
+      '  --bs-body-bg-rgb: 17, 24, 39;\n  --bs-body-bg: rgb(17, 24, 39);',
+    );
+    expect(apart.rules.some((entry) => entry.startsWith('contraste-horneado x'))).toBe(true);
+  });
+
+  it('una zona agrupada bien escrita no inventa hallazgos', () => {
+    const body = '  --bs-secondary-bg-rgb: 240, 241, 243;\n'
+      + '  --bs-secondary-bg: rgb(var(--bs-secondary-bg-rgb));';
+    const base = expandCss(MINIMAL_THEME);
+    expect(report(base + grouped(body))).toEqual(report(base + separated(body)));
+    expect(report(base + grouped(body)).status).toBe(0);
+  });
+
+  it('la lista puede mezclar una zona con un componente', () => {
+    // `[data-bs-theme="clara"], .card` cae sobre el elemento de la zona Y sobre
+    // la tarjeta: la parte de zona no puede tragarse la del componente.
+    const base = expandCss(MINIMAL_THEME);
+    const mixed = report(base + rule(`${zoneSelector('clara')},\n.card`, '  --bs-secondary-bg-rgb: #333;'));
+    expect(mixed.findings).toEqual([
+      expect.stringContaining('--bs-secondary-bg-rgb dentro de [data-bs-theme="clara"]: "#333" no es un triplete'),
+    ]);
+    expect(mixed.status).toBe(1);
+
+    const pillBody = '  --bs-nav-pills-link-active-color: #fff;\n'
+      + '  --bs-nav-pills-link-active-bg: #fff;';
+    const mixedPills = report(base + rule(`${zoneSelector('clara')},\n.nav-pills`, pillBody));
+    const separatePills = report(base + rule(zoneSelector('clara'), pillBody) + rule('.nav-pills', pillBody));
+    expect(mixedPills).toEqual(separatePills);
+    expect(mixedPills.rules).toContain('contraste-nav-pills x2');
   });
 });

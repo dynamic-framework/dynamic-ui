@@ -34,6 +34,7 @@
   --bs-link-hover-color: rgb(var(--bs-link-hover-color-rgb));
   --bs-border-color: rgba(var(--bs-white-rgb), .15);
   --bs-label-color: rgb(var(--bs-gray-100-rgb));
+  --bs-form-text-color: rgb(var(--bs-gray-300-rgb));
 
   /* El contorno no pinta fondo: su texto se aclara con el token por-role. */
   --bs-btn-outline-secondary-color: rgb(var(--bs-secondary-200-rgb));
@@ -46,22 +47,14 @@
 }
 
 /*
- * Componentes con fondo propio: dentro de la zona el texto se aclara, pero su
- * fondo lo pinta la librería y sigue siendo claro. Hay que bajar uno u otro.
+ * La tarjeta pinta su propio fondo y la librería lo fija en su selector: ahí no
+ * llega lo que declare el bloque de la zona, así que hay que bajarlo aquí. Los
+ * campos no necesitan bloque: leen --bs-input-bg y --bs-input-color, que el
+ * raíz resuelve, y la zona los deja como en el tema claro.
  */
 [data-bs-theme="nocturna"] .card {
   --bs-card-bg: rgb(var(--bs-body-bg-rgb));
   --bs-card-border-color: var(--bs-border-color);
-}
-
-[data-bs-theme="nocturna"] .form-control,
-[data-bs-theme="nocturna"] .form-select {
-  --bs-body-color: rgb(var(--bs-gray-900-rgb));
-}
-
-/* El texto de ayuda está atado a --bs-gray-500, un token global. */
-[data-bs-theme="nocturna"] .form-text {
-  --bs-gray-500: rgb(var(--bs-gray-300-rgb));
 }
 
 [data-bs-theme="nocturna"] .nav {

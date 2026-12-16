@@ -482,11 +482,23 @@ export function isRootPrelude(prelude) {
   });
 }
 
-/** Nombre de la zona si el prelude es exactamente su selector; null si no. */
-export function zoneFromPrelude(prelude) {
-  const match = String(prelude).trim().match(/^\[data-bs-theme=["']?([\w-]+)["']?\]$/);
-  if (!match || match[1] === 'dynamic') return null;
-  return match[1];
+/**
+ * Las zonas que un prelude monta: cada alternativa que es el selector de la
+ * zona a secas, sin parte de componente. Una regla puede agrupar varias
+ * (`[data-bs-theme="a"], [data-bs-theme="b"]`) y el navegador aplica sus
+ * declaraciones a todas, así que todas tienen que entrar en el análisis.
+ *
+ * `dynamic` no es una zona: es el alias del raíz de Dynamic. Tampoco lo es un
+ * selector de zona dentro de un bloque raíz: así emite Bootstrap el modo claro
+ * (`:root, [data-bs-theme="light"]`) y esas declaraciones ya están en el raíz.
+ */
+export function zonesFromPrelude(prelude) {
+  if (isRootPrelude(prelude)) return [];
+  const names = splitSelectorList(prelude)
+    .map((alternative) => splitZone(alternative))
+    .filter(({ zone, bare }) => zone && zone !== 'dynamic' && bare === '')
+    .map(({ zone }) => zone);
+  return [...new Set(names)];
 }
 
 /**
@@ -794,6 +806,12 @@ export const LIBRARY_ROOT_COLORS = (() => {
   // en el raíz apuntando al gris 700. Una zona que oscurece el fondo no la
   // mueve: el alias ya se resolvió arriba con la rampa del tema claro.
   map.set('--bs-label-color', 'var(--bs-gray-700)');
+  // El campo y el texto de ayuda leen sus propias variables, declaradas en el
+  // raíz igual que la de la etiqueta: una zona que no las redeclare ve el
+  // valor que el raíz ya resolvió.
+  map.set('--bs-input-bg', 'var(--bs-white)');
+  map.set('--bs-input-color', 'var(--bs-body-color)');
+  map.set('--bs-form-text-color', 'var(--bs-gray-500)');
   return map;
 })();
 
@@ -1069,10 +1087,12 @@ export function buildContexts(blocks, root) {
     }
     // Sólo el bloque de la zona declara sobre el elemento que la lleva. Lo que
     // declara un bloque de componente cae sobre el componente, y de eso se
-    // encarga `layerFor`.
-    if (!block.zone) continue;
-    const zone = touch(block.zone, block.line);
-    for (const [name, entry] of block.decls) cascadeSet(zone.own, name, entry);
+    // encarga `layerFor`. Una regla que agrupa varias zonas las monta todas:
+    // sus declaraciones entran en cada una, en orden de aparición.
+    for (const name of block.zones) {
+      const zone = touch(name, block.line);
+      for (const [decl, entry] of block.decls) cascadeSet(zone.own, decl, entry);
+    }
   }
 
   /**
@@ -1144,19 +1164,21 @@ export function buildContexts(blocks, root) {
     for (const block of blocks) {
       // El bloque de la zona declara sobre el elemento que la lleva: cuando la
       // zona va pegada, ese elemento es el componente. `[data-bs-theme="z"]`
-      // es un atributo, así que pesa como una clase.
-      if (block.zone) {
-        if (!attached || block.zone !== zone) continue;
+      // es un atributo, así que pesa como una clase. Una regla que agrupa
+      // varias zonas cuenta en todas las que monta.
+      if (attached && block.zones.includes(zone)) {
         for (const [name, entry] of block.decls) {
           candidates.push({ name, entry, weight: SPECIFICITY_CLASS });
         }
-        continue;
       }
       // Los bloques raíz también cuentan: una regla `:root, .nav-pills` declara
-      // sobre el componente. Es la alternativa que casa la que decide.
+      // sobre el componente. Es la alternativa que casa la que decide. La misma
+      // regla puede mezclar zonas y componentes (`[data-bs-theme="z"], .card`):
+      // la parte de zona ya se contó arriba, aquí sólo pesan los componentes.
       let weight = -1;
       for (const alternative of splitSelectorList(block.prelude)) {
         const { zone: altZone, bare } = splitZone(alternative);
+        if (!bare) continue;
         if (altZone && altZone !== zone) continue;
         if (!wanted.has(normalizeSelector(bare))) continue;
         // `[data-bs-theme="<zona>"]` suma un atributo a la especificidad.
@@ -1249,23 +1271,22 @@ export const BAKED_PAIRS = [
     bg: { variable: '--bs-card-bg' },
   },
   {
-    // El fondo no sale de una variable de componente: `_forms.scss` escribe
-    // `background-color: var(--bs-white)` en el propio selector. Por eso el
-    // arreglo es declarar el texto sobre `.form-control`, no el fondo.
+    // Las dos caras salen de variables del campo que el raíz declara, así que
+    // el arreglo es el genérico: declararlas en el bloque de la zona. El par
+    // sigue aquí porque una zona que mueva sólo el fondo deja el texto en el
+    // que el raíz resolvió.
     component: '.form-control',
-    fix: 'Declara --bs-body-color sobre `.form-control` dentro de la zona: el fondo lo pinta la librería y no sale de ninguna variable que el theme pueda mover.',
-    why: 'el campo pinta el blanco de la librería y hereda el texto del cuerpo',
+    why: 'el campo lee --bs-input-bg y --bs-input-color, que el raíz resuelve con la rampa del tema claro',
     owners: [['.form-control']],
-    fg: { variable: '--bs-body-color' },
-    bg: { variable: '--bs-white' },
+    fg: { variable: '--bs-input-color' },
+    bg: { variable: '--bs-input-bg' },
   },
   {
     component: '.form-select',
-    fix: 'Declara --bs-body-color sobre `.form-select` dentro de la zona: el fondo lo pinta la librería y no sale de ninguna variable que el theme pueda mover.',
-    why: 'el select pinta el blanco de la librería y hereda el texto del cuerpo',
+    why: 'el select lee --bs-input-bg y --bs-input-color, que el raíz resuelve con la rampa del tema claro',
     owners: [['.form-select']],
-    fg: { variable: '--bs-body-color' },
-    bg: { variable: '--bs-white' },
+    fg: { variable: '--bs-input-color' },
+    bg: { variable: '--bs-input-bg' },
   },
 
   /*
@@ -1296,10 +1317,9 @@ export const BAKED_PAIRS = [
   },
   {
     component: '.form-text',
-    fix: 'Declara --bs-gray-500 sobre `.form-text` dentro de la zona: el texto de ayuda lee el token global, así que re-apuntarlo en el bloque de la zona movería la rampa entera.',
-    why: 'el texto de ayuda está atado a var(--bs-gray-500), un token global y no una variable suya',
+    why: 'el texto de ayuda lee --bs-form-text-color, que el raíz resuelve a var(--bs-gray-500)',
     owners: [['.form-text']],
-    fg: { variable: '--bs-gray-500' },
+    fg: { variable: '--bs-form-text-color' },
     bg: { variable: '--bs-body-bg' },
   },
   {

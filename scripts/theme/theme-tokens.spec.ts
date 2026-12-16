@@ -215,7 +215,12 @@ describe('buildContexts', () => {
   ) {
     return runTokens(`
       const [root, zones, lookups] = input;
-      const blocks = zones.map(([zone, decls], i) => ({ zone, decls: toMap(decls), line: i + 1 }));
+      const blocks = zones.map(([zone, decls], i) => ({
+        prelude: tokens.zoneSelector(zone),
+        zones: [zone],
+        decls: toMap(decls),
+        line: i + 1,
+      }));
       const ctxs = tokens.buildContexts(blocks, toMap(root));
       process.stdout.write(JSON.stringify({
         zones: ctxs.map((ctx) => ({ zone: ctx.zone, line: ctx.line, own: Object.fromEntries([...ctx.own].map(([k, v]) => [k, v.value])) })),
@@ -271,7 +276,7 @@ describe('buildContexts', () => {
         const blocks = input.map((b, i) => ({
           prelude: b.prelude,
           isRoot: Boolean(b.isRoot),
-          zone: tokens.zoneFromPrelude(b.prelude),
+          zones: tokens.zonesFromPrelude(b.prelude),
           decls: toMap(b.decls ?? {}),
           line: i + 1,
         }));

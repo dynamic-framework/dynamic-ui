@@ -36,8 +36,8 @@ import {
   splitSelectorList,
   splitZone,
   varRefs,
-  zoneFromPrelude,
   zoneSelector,
+  zonesFromPrelude,
 } from './theme-tokens.mjs';
 
 // Contraste máximo entre dos superficies para tratarlas como la misma: un
@@ -104,7 +104,7 @@ export function readCss(css) {
         const block = {
           prelude,
           isRoot: isRootPrelude(prelude),
-          zone: zoneFromPrelude(prelude),
+          zones: zonesFromPrelude(prelude),
           decls: new Map(),
           mediaDecls: new Map(),
           line,
@@ -295,19 +295,23 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
   // R1b — una declaración que se referencia a sí misma. `--x: var(--x)` es un
   // ciclo: el navegador descarta la variable y todo lo que la lea cae a su
   // valor inicial, sin ningún error visible. Se comprueba en el raíz y en cada
-  // zona; es formato, no depende de cómo se resuelva el resto del theme.
+  // zona; es formato, no depende de cómo se resuelva el resto del theme. Una
+  // regla que agrupa varias zonas se reporta en cada una, igual que si
+  // estuvieran escritas por separado.
   for (const block of blocks) {
-    if (!block.isRoot && !block.zone) continue;
-    const where = block.zone ? ` dentro de [data-bs-theme="${block.zone}"]` : '';
-    for (const [name, { value, line }] of block.decls) {
-      if (!varRefs(value).includes(name)) continue;
-      fail(
-        'ciclo',
-        `${name}${where}: "${value}" se referencia a sí misma. Una custom property que se usa `
-        + 'en su propio valor forma un ciclo y el navegador la descarta: lo que la lee cae a su '
-        + 'valor inicial.',
-        line,
-      );
+    const scopes = block.zones.map((zone) => ` dentro de [data-bs-theme="${zone}"]`);
+    if (block.isRoot) scopes.unshift('');
+    for (const where of scopes) {
+      for (const [name, { value, line }] of block.decls) {
+        if (!varRefs(value).includes(name)) continue;
+        fail(
+          'ciclo',
+          `${name}${where}: "${value}" se referencia a sí misma. Una custom property que se usa `
+          + 'en su propio valor forma un ciclo y el navegador la descarta: lo que la lee cae a su '
+          + 'valor inicial.',
+          line,
+        );
+      }
     }
   }
 
@@ -344,9 +348,10 @@ export function validate(css, { minContrast = AA_NORMAL_TEXT } = {}) {
   const zoneComponents = new Map();
   const globalNames = new Map();
   // Un bloque raíz con más alternativas (`:root, .card`) también declara sobre
-  // el componente: se recorre alternativa por alternativa, como los demás.
+  // el componente: se recorre alternativa por alternativa, como los demás. Las
+  // alternativas que son la zona a secas no traen componente y `alternatives`
+  // ya las descarta: la zona entera se revisó arriba, sobre `zoneContexts`.
   for (const block of blocks) {
-    if (block.zone) continue;
     for (const alt of alternatives(block)) {
       const bare = normalizeSelector(alt.bare);
       if (!alt.zone) {
@@ -1053,7 +1058,7 @@ if (char === '.' && compound[end + 1] !== '\\') classes.push(name);
           line: fgDecl.line,
           rank: link ? 1 : 0,
           key: `${ctx.zone ?? ''}|${key}`,
-          where: `${selector}${block.zone ? '' : inContext(ctx)}`,
+          where: `${selector}${inContext(ctx)}`,
         });
       }
     }

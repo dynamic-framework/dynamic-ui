@@ -52,19 +52,9 @@
 // end bootstrap reset layer
 
 .input-group {
-  // input group
-  --#{$prefix}input-border-color: #{$input-border-color};
-  --#{$prefix}input-border-width: #{$input-border-width};
-  --#{$prefix}input-border-radius: #{$input-border-radius};
-
-  // input group focus
-  --#{$prefix}input-focus-border-color: #{$input-focus-border-color};
-  --#{$prefix}input-focus-box-shadow: #{$input-focus-box-shadow};
-
-  // input group disabled
-  --#{$prefix}input-disabled-border-color: #{$input-disabled-border-color};
-  --#{$prefix}input-disabled-bg: #{$input-disabled-bg};
-  --#{$prefix}input-disabled-color: #{$input-disabled-color};
+  // The `--bs-input-*` variables this rule reads are declared in `:root`:
+  // redeclaring them here would pin them to the library default and shadow
+  // whatever a theme zone sets on an ancestor.
   --#{$prefix}btn-group-text-color: #{$gray-400};
 
   // input group icon sizes
