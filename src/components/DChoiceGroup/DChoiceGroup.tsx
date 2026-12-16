@@ -156,9 +156,10 @@ export default function DChoiceGroup(
   }, [value]);
 
   const initial = useMemo<string[]>(() => {
-    if (defaultValue === undefined) return [];
-    return Array.isArray(defaultValue) ? defaultValue : [defaultValue];
-  }, [defaultValue]);
+    const seed = onChange === undefined && value !== undefined ? value : defaultValue;
+    if (seed === undefined) return [];
+    return Array.isArray(seed) ? seed : [seed];
+  }, [defaultValue, onChange, value]);
 
   const [current, setCurrent] = useControlledState<string[]>(
     value === undefined ? undefined : selected,
