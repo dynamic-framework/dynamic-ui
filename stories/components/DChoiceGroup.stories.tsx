@@ -219,6 +219,8 @@ const THREE = MATERIALS.slice(0, 3);
 
 export const Sizes: Story = {
   args: { label: 'Main material', options: THREE },
+  /* `render` composes its own groups and never reads `args`. */
+  parameters: { controls: { disable: true } },
   render: () => (
     <div className="d-flex flex-column gap-4">
       <DChoiceGroup label="Small" size="sm" options={THREE} defaultValue="wool" />
@@ -262,6 +264,8 @@ export const ResponsiveSize: Story = {
  */
 export const Colors: Story = {
   args: { label: 'Main material', options: THREE },
+  /* `render` composes its own groups and never reads `args`. */
+  parameters: { controls: { disable: true } },
   render: () => (
     <div className="d-flex flex-column gap-4">
       {['primary', 'secondary', 'success', 'info', 'warning', 'danger', 'light', 'dark'].map(
@@ -309,6 +313,8 @@ export const Colors: Story = {
  */
 export const Disabled: Story = {
   args: { label: 'Main material', options: THREE },
+  /* `render` composes its own groups and never reads `args`. */
+  parameters: { controls: { disable: true } },
   render: () => (
     <div className="d-flex flex-column gap-5">
       <DChoiceGroup
@@ -358,6 +364,8 @@ export const Disabled: Story = {
  */
 export const DisabledMultiple: Story = {
   args: { label: 'Available sizes', options: THREE },
+  /* `render` composes its own groups and never reads `args`. */
+  parameters: { controls: { disable: true } },
   render: () => (
     <div className="d-flex flex-column gap-5">
       <DChoiceGroup
@@ -411,6 +419,8 @@ export const Invalid: Story = {
  */
 export const RequiredMultiple: Story = {
   args: { label: 'Available sizes', options: THREE },
+  /* `render` composes its own groups and never reads `args`. */
+  parameters: { controls: { disable: true } },
   render: () => (
     <form
       className="d-flex flex-column align-items-start gap-3"
@@ -542,6 +552,8 @@ export const FormReset: Story = {
   args: { label: 'Uncontrolled', options: MATERIALS.slice(0, 4) },
   render: () => <ResetDemo />,
   parameters: {
+    /* `render` composes its own demo and never reads `args`. */
+    controls: { disable: true },
     docs: {
       source: {
         code: `function ResetDemo() {
@@ -638,6 +650,8 @@ export const FiltersExample: Story = {
   args: { label: 'Main material', options: MATERIALS },
   render: () => <Filters />,
   parameters: {
+    /* `render` composes its own demo and never reads `args`. */
+    controls: { disable: true },
     docs: {
       source: {
         code: `function Filters() {
@@ -681,4 +695,110 @@ export const FiltersExample: Story = {
       },
     },
   },
+};
+
+/*
+ * A dark zone, written out rather than switched on.
+ *
+ * Dynamic compiles with `$enable-dark-mode: false`, so there is no global dark
+ * scheme: a dark area is a ZONE — a subtree carrying `data-bs-theme` that
+ * declares its own tokens and inherits the rest from `:root`. The attribute is
+ * `data-bs-theme`, not `data-theme`.
+ *
+ * Each token is declared as the triplet AND its wrapper, which is the part
+ * that catches people out: a custom property is computed where it is declared
+ * and inherited already resolved, so a zone that only moves `--bs-body-bg-rgb`
+ * leaves everything reading `--bs-body-bg` on the `:root` value. See the
+ * Zones section of Design Tokens.
+ */
+const DARK_ZONE = {
+  '--bs-body-bg-rgb': '17, 24, 39',
+  '--bs-body-bg': 'rgb(17, 24, 39)',
+  '--bs-body-color-rgb': 'var(--bs-white-rgb)',
+  '--bs-body-color': 'rgb(var(--bs-white-rgb))',
+  '--bs-secondary-color-rgb': 'var(--bs-white-rgb)',
+  '--bs-secondary-color': 'rgba(var(--bs-white-rgb), .75)',
+  '--bs-emphasis-color-rgb': 'var(--bs-white-rgb)',
+  '--bs-emphasis-color': 'rgb(var(--bs-white-rgb))',
+  '--bs-heading-color': 'rgb(var(--bs-white-rgb))',
+  '--bs-border-color': 'rgba(var(--bs-white-rgb), .15)',
+  color: 'var(--bs-body-color)',
+  backgroundColor: 'var(--bs-body-bg)',
+} as React.CSSProperties;
+
+const DARK_COLORS = [
+  'primary', 'secondary', 'success', 'info', 'warning', 'danger', 'light', 'dark',
+] as const;
+
+/**
+ * Every colour on a dark surface, each group with its second option already
+ * chosen so the resting and the selected state sit side by side.
+ *
+ * The zone moves the page tokens, not the component's: the choice group still
+ * resolves its resting state from `--bs-btn-soft-{color}-*` and its selected
+ * state from the colour's own `-500` step, exactly as it does on white. That
+ * is the point of looking at it here — those two layers were measured against
+ * a light background, and this is where it shows if they were only ever right
+ * there.
+ *
+ * Worth looking at in particular:
+ *
+ * - **`light` and `dark`** resolve their selected fill to the SAME grey. They
+ *   have no numeric scale of their own, so both fall back to `--bs-gray-500`.
+ * - **`dark`** lands lighter than `secondary`, whose `-500` is remapped to the
+ *   theme's `--bs-secondary` (a much darker grey).
+ * - **`secondary`** gets LIGHTER when a selected option is hovered: its `-600`
+ *   is a shade of `gray-400`, lighter than the `-500` it starts from.
+ */
+export const DarkZone: Story = {
+  name: 'Dark zone',
+  args: { label: 'Main material', options: THREE },
+  parameters: { controls: { disable: true } },
+  render: () => (
+    <div
+      data-bs-theme="dark"
+      className="d-flex flex-column gap-4 p-4 rounded"
+      style={DARK_ZONE}
+    >
+      {DARK_COLORS.map((color) => (
+        <DChoiceGroup
+          key={color}
+          color={color}
+          label={color}
+          options={THREE}
+          defaultValue="wool"
+        />
+      ))}
+
+      <hr className="my-0" style={{ borderColor: 'var(--bs-border-color)' }} />
+
+      <DChoiceGroup
+        label="Disabled, with the chosen option among them"
+        hint="a disabled control is not submitted — see the Disabled story"
+        defaultValue="wool"
+        options={[
+          { value: 'synthetic', label: 'Synthetic' },
+          { value: 'wool', label: 'Wool' },
+          { value: 'cotton', label: 'Cotton', disabled: true },
+        ]}
+        disabled
+      />
+
+      <DChoiceGroup
+        invalid
+        label="Invalid"
+        hint="Pick a material"
+        options={THREE}
+      />
+
+      <DChoiceGroup
+        multiple
+        label="Multiple, scrolling row"
+        hint="flex-nowrap overflow-auto — tab through it to watch the focus ring"
+        options={MATERIALS}
+        defaultValue={['wool', 'denim']}
+        optionsClassName="d-flex flex-nowrap overflow-auto gap-2 pb-2"
+      />
+    </div>
+  ),
 };
