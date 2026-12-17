@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 
 import {
   useConfirmModalStore,
@@ -72,24 +72,30 @@ export default function DConfirmModalContainer({ nodeId, lockScroll = true }: Pr
   }
 
   return createPortal(
-    <AnimatePresence>
-      {entries.map((entry) => (
-        <motion.div
-          key={entry.id}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { delay: 0.3 } }}
-          transition={{ duration: 0.15, ease: 'linear' }}
-        >
-          <div
-            className="backdrop backdrop-confirm-modal"
-            onClick={entry.onCloseAction}
-            role="presentation"
-          />
-          <DConfirmModalUI entry={entry} />
-        </motion.div>
-      ))}
-    </AnimatePresence>,
+    // `reducedMotion="user"` drops the movement (the dialog's scale) for anyone
+    // asking for `prefers-reduced-motion: reduce`, and keeps the fade, which
+    // framer-motion treats as safe. CSS media queries cannot reach these
+    // animations: framer-motion writes them as inline styles.
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {entries.map((entry) => (
+          <motion.div
+            key={entry.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { delay: 0.3 } }}
+            transition={{ duration: 0.15, ease: 'linear' }}
+          >
+            <div
+              className="backdrop backdrop-confirm-modal"
+              onClick={entry.onCloseAction}
+              role="presentation"
+            />
+            <DConfirmModalUI entry={entry} />
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </MotionConfig>,
     portalNode,
   );
 }
