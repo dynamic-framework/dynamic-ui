@@ -55,6 +55,12 @@ export default function useConfirmModal(
   const isOpenRef = useRef(false);
   /** Counts openings, so each one renders as a dialog of its own. */
   const sequenceRef = useRef(0);
+  /**
+   * Whether `onConfirm` is still running. The dialog disables its button while
+   * it waits, but that is UI state: this is what keeps the action itself from
+   * running twice.
+   */
+  const isConfirmingRef = useRef(false);
 
   const close = useCallback(() => {
     if (!isOpenRef.current) {
@@ -69,22 +75,31 @@ export default function useConfirmModal(
 
   const open = useCallback(() => {
     const handleConfirmAction = async () => {
-      if (!isOpenRef.current) {
+      if (!isOpenRef.current || isConfirmingRef.current) {
         return;
       }
+      isConfirmingRef.current = true;
       try {
         await config.onConfirm();
         isOpenRef.current = false;
         store.remove(idRef.current);
       } catch {
         // Keep modal open on error
+      } finally {
+        isConfirmingRef.current = false;
       }
     };
 
     // Remove any existing entry with this id to prevent duplicates on re-entrancy
     store.remove(idRef.current);
+    // Only a genuinely new opening gets a new dialog. Calling `open()` on a
+    // confirmation that is already up — while `onConfirm` is still running,
+    // say — has to reuse the mounted one, or it would come back without its
+    // loading state and let the same action run again.
+    if (!isOpenRef.current) {
+      sequenceRef.current += 1;
+    }
     isOpenRef.current = true;
-    sequenceRef.current += 1;
 
     store.push({
       ...config,

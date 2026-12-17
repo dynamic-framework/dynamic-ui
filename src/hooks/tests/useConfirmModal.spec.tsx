@@ -192,6 +192,40 @@ describe('useConfirmModal', () => {
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
   });
 
+  it('should keep a confirmation in flight as it is when open() is called again', async () => {
+    const user = userEvent.setup();
+    let settle = () => {};
+    const onConfirm = jest.fn(() => new Promise<void>((resolve) => {
+      settle = resolve;
+    }));
+    const { result } = renderHook(() => useConfirmModal({
+      title: 'Archive',
+      message: 'Archive message',
+      onConfirm,
+    }), { wrapper: Wrapper });
+
+    act(() => {
+      result.current.open();
+    });
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    // Reopening mid flight must not hand back a dialog that forgot it was
+    // already working, with its action free to run a second time.
+    act(() => {
+      result.current.open();
+    });
+
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      settle();
+      await Promise.resolve();
+    });
+  });
+
   it('should deduplicate if open() is called multiple times before modal closes', () => {
     const onConfirm = jest.fn();
     const { result } = renderHook(() => useConfirmModal({
