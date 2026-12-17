@@ -7,10 +7,12 @@ import {
   type ConfirmModalEntry,
 } from './confirmModalStore';
 import DConfirmModalUI from './DConfirmModalUI';
+import useDisableBodyScrollEffect from '../../hooks/useDisableBodyScrollEffect';
 
 type Props = {
   /** ID of the DOM element (portal node) to render the confirm modal into. */
   nodeId: string;
+  lockScroll?: boolean;
 };
 
 /**
@@ -27,7 +29,7 @@ type Props = {
  *   <DConfirmModalContainer nodeId="d-portal" />
  * </DContextProvider>
  */
-export default function DConfirmModalContainer({ nodeId }: Props) {
+export default function DConfirmModalContainer({ nodeId, lockScroll = true }: Props) {
   const store = useConfirmModalStore();
   const [entries, setEntries] = useState<ConfirmModalEntry[]>([]);
 
@@ -37,6 +39,8 @@ export default function DConfirmModalContainer({ nodeId }: Props) {
     });
     return unsubscribe;
   }, [store]);
+
+  useDisableBodyScrollEffect(lockScroll && entries.length > 0);
 
   // Capture Escape keydown to close the top confirm modal without affecting
   // the underlying portal stack (which also handles Escape).
@@ -63,7 +67,7 @@ export default function DConfirmModalContainer({ nodeId }: Props) {
 
   const portalNode = document.getElementById(nodeId);
 
-  if (!portalNode || entries.length === 0) {
+  if (!portalNode) {
     return null;
   }
 
