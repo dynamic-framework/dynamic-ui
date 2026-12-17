@@ -29,7 +29,7 @@ The Bootstrap documentation provides details on the default [Input Form CSS Vari
 | --${PREFIX_BS}input-pin-form-control-focus-box-shadow   | .d-input-pin  | css box shadow  | Input focus box shadow      |
 | --${PREFIX_BS}form-text-padding                         | .form-text    | css length unit | Hint padding                |
 | --${PREFIX_BS}form-text-gap                             | .form-text    | css length unit | Space between hint elements |
-| --${PREFIX_BS}form-text-color                           | .form-text    | css color unit  | Hint color                  |
+| --${PREFIX_BS}form-text-color                           | :root         | css color unit  | Hint color                  |
 | --${PREFIX_BS}form-control-text-align                   | .form-control | css text align  | Input text align            |
         `,
       },
