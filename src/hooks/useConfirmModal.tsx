@@ -46,8 +46,19 @@ export default function useConfirmModal(
 ): UseConfirmModalReturn {
   const store = useConfirmModalStore();
   const idRef = useRef<string>(`confirm-modal-${Math.random().toString(36).slice(2)}`);
+  /**
+   * Whether this modal is still open. The entry leaves the store before its
+   * exit animation ends, so the dialog stays mounted for a moment with its
+   * buttons live: without this, cancelling and then hitting confirm would run
+   * `onConfirm` on a modal the user already dismissed.
+   */
+  const isOpenRef = useRef(false);
 
   const close = useCallback(() => {
+    if (!isOpenRef.current) {
+      return;
+    }
+    isOpenRef.current = false;
     store.remove(idRef.current);
     queueMicrotask(() => {
       config.onClose?.();
@@ -56,8 +67,12 @@ export default function useConfirmModal(
 
   const open = useCallback(() => {
     const handleConfirmAction = async () => {
+      if (!isOpenRef.current) {
+        return;
+      }
       try {
         await config.onConfirm();
+        isOpenRef.current = false;
         store.remove(idRef.current);
       } catch {
         // Keep modal open on error
@@ -66,6 +81,7 @@ export default function useConfirmModal(
 
     // Remove any existing entry with this id to prevent duplicates on re-entrancy
     store.remove(idRef.current);
+    isOpenRef.current = true;
 
     store.push({
       ...config,

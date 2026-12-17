@@ -1,5 +1,6 @@
 import {
   act,
+  fireEvent,
   renderHook,
   screen,
   waitFor,
@@ -77,6 +78,54 @@ describe('useConfirmModal', () => {
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+  });
+
+  // The entry leaves the store before the exit animation ends, so the dialog
+  // is still on screen, and still clickable, for a moment after closing.
+  it('should ignore confirm once the modal has been closed', async () => {
+    const user = userEvent.setup();
+    const onConfirm = jest.fn();
+    const onClose = jest.fn();
+    const { result } = renderHook(() => useConfirmModal({
+      title: 'Archive',
+      message: 'Archive message',
+      onConfirm,
+      onClose,
+    }), { wrapper: Wrapper });
+
+    act(() => {
+      result.current.open();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    // `fireEvent` and not `userEvent`: the exiting dialog is already behind
+    // `pointer-events: none`, and what is checked here is the guard that also
+    // covers Enter on the button that still holds the focus.
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('should close once however many times the close button is pressed', async () => {
+    const user = userEvent.setup();
+    const onClose = jest.fn();
+    const { result } = renderHook(() => useConfirmModal({
+      title: 'Archive',
+      message: 'Archive message',
+      onConfirm: jest.fn(),
+      onClose,
+    }), { wrapper: Wrapper });
+
+    act(() => {
+      result.current.open();
+    });
+
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    await user.click(cancel);
+    await user.click(cancel);
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it('should require matching critical code before enabling confirm', async () => {

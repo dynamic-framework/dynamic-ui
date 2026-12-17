@@ -4,6 +4,8 @@ import {
   useEffect,
   useRef,
 } from 'react';
+import { useReducedMotion } from 'framer-motion';
+
 import DModal from '../DModal';
 import DButton from '../DButton';
 import DInput from '../DInput';
@@ -25,6 +27,7 @@ export default function DConfirmModalUI({ entry }: Props) {
     onCloseAction,
   } = entry;
 
+  const shouldReduceMotion = useReducedMotion();
   const [confirmationCode, setConfirmationCode] = useState('');
   const [internalLoading, setInternalLoading] = useState(false);
   const isMountedRef = useRef(true);
@@ -66,6 +69,7 @@ export default function DConfirmModalUI({ entry }: Props) {
       name={entry.id}
       size="lg"
       className={`confirm-modal ${critical ? 'critical-modal' : ''}`}
+      transition={shouldReduceMotion ? { duration: 0, delay: 0 } : undefined}
     >
       <DModal.Header onClose={handleClose} showCloseButton>
         <h5 className="fw-bold">{title}</h5>

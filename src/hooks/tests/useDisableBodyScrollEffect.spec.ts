@@ -29,4 +29,24 @@ describe('useDisableBodyScrollEffect', () => {
     expect(document.body.style.overflow).toBe('unset');
     expect(document.body.style.paddingRight).toBe('0px');
   });
+
+  it('should restore the scroll when a locked caller unmounts', () => {
+    const { unmount } = renderHook(() => useDisableBodyScrollEffect(true));
+    expect(document.body.style.overflow).toBe('hidden');
+
+    unmount();
+
+    expect(document.body.style.overflow).toBe('unset');
+  });
+
+  it('should keep the lock until the last caller lets go', () => {
+    const first = renderHook(() => useDisableBodyScrollEffect(true));
+    const second = renderHook(() => useDisableBodyScrollEffect(true));
+
+    first.unmount();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    second.unmount();
+    expect(document.body.style.overflow).toBe('unset');
+  });
 });
