@@ -254,8 +254,24 @@ export default function DChoiceGroup(
    *   - `onChange` never fires, so anything the consumer derives from the
    *     value stays on the pre-reset answer.
    *
-   * `reset` fires BEFORE the browser restores the controls, so the work is
-   * deferred a microtask to land after them.
+   * `reset` fires BEFORE the browser restores the controls, so the work has
+   * to be deferred to land after them. A microtask is NOT late enough, and
+   * the difference is invisible from a test:
+   *
+   *   user clicks the button   listener -> microtask -> RESTORE
+   *   script calls form.reset()  listener -> RESTORE  -> microtask
+   *
+   * On the path a reader actually takes, the microtask checkpoint happens the
+   * moment the listener returns and the stack empties — still inside the
+   * activation behaviour, before the restore algorithm runs. Calling
+   * `form.reset()` keeps the stack busy until after the restore, so the
+   * microtask lands on the other side of it. Measured in Chromium, not
+   * reasoned about: a radio group reset by a click reported the OLD value
+   * from its microtask and the restored one from a timeout.
+   *
+   * So a whole task it is. Anything that only flushes microtasks — including
+   * the obvious `await Promise.resolve()` in a test — is testing the one
+   * ordering that was never broken.
    */
   const fieldsetRef = useRef<HTMLFieldSetElement>(null);
   const [, resyncDom] = useReducer((tick: number) => tick + 1, 0);
@@ -272,8 +288,16 @@ export default function DChoiceGroup(
     const form = fieldsetRef.current?.form;
     if (!form) return undefined;
 
+    /*
+     * Cancelled on unmount. A task is long enough to outlive the component,
+     * and in the uncontrolled branch this callback calls the consumer's
+     * `onChange` — which has no business firing for a group that is gone.
+     */
+    const pending = new Set<number>();
+
     const handleReset = (event: Event) => {
-      queueMicrotask(() => {
+      const timer = window.setTimeout(() => {
+        pending.delete(timer);
         if (event.defaultPrevented) return;
         const state = reset.current;
 
@@ -298,10 +322,15 @@ export default function DChoiceGroup(
         /* Uncontrolled: back to `defaultValue`, and say so. */
         state.emit(state.initial);
       });
+
+      pending.add(timer);
     };
 
     form.addEventListener('reset', handleReset);
-    return () => form.removeEventListener('reset', handleReset);
+    return () => {
+      form.removeEventListener('reset', handleReset);
+      pending.forEach((timer) => window.clearTimeout(timer));
+    };
   }, []);
 
   /*
@@ -358,7 +387,7 @@ export default function DChoiceGroup(
    * `true` keeps the listener on: a responsive size has to follow the viewport
    * while it changes, not only on the render that happened to mount it.
    */
-  const { responsivePropValue } = useResponsiveProp(true);
+  const { responsivePropValue } = useResponsiveProp(typeof size === 'object');
   const resolvedSize = useMemo(() => {
     if (!size) return undefined;
     return typeof size === 'string' ? size : responsivePropValue(size);

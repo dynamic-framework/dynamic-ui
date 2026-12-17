@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import {
-  act, fireEvent, render, screen,
+  act, cleanup, fireEvent, render, screen,
 } from '@testing-library/react';
 
 import DChoiceGroup from '.';
@@ -657,12 +657,35 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
    */
   describe('Form reset', () => {
     /** The reset defers its work a microtask, so let it run. */
-    const settle = () => act(async () => { await Promise.resolve(); });
+    /*
+     * A whole task, not a microtask.
+     *
+     * The component defers its reset work with `setTimeout` because a
+     * microtask is not late enough on the path a reader takes — see the long
+     * note in the component. `await Promise.resolve()` here would flush only
+     * microtasks and leave that work pending, so every assertion below would
+     * read the pre-reset state.
+     */
+    const settle = () => act(async () => {
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+    });
 
     /**
-     * `form.reset()` is exactly what activating a reset button runs — the same
-     * event, the same restore algorithm — without a raw `<button type="reset">`
-     * that the lint config rejects.
+     * `form.reset()` runs the same event and the same restore algorithm as
+     * activating a reset button — but NOT in the same order, and the
+     * difference is exactly what hid a bug here.
+     *
+     * A user's click fires the event, empties the stack (so queued microtasks
+     * run) and only then restores the controls. `form.reset()` is called from
+     * script, so the stack stays busy and the restore happens first. Anything
+     * that depends on seeing restored inputs therefore looks fine from here
+     * and breaks in a browser.
+     *
+     * The raw `<button type="reset">` that would reproduce the real order is
+     * rejected by the lint config, and `fireEvent.click` on one would not
+     * reproduce it anyway: it dispatches from the test's own stack. The
+     * ordering is pinned by `restores the controls after the microtask`
+     * below instead.
      */
     const withReset = (ui: React.ReactNode) => {
       const { container } = render(<form>{ui}</form>);
@@ -672,6 +695,89 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       .getAllByRole<HTMLInputElement>(role)
       .filter((input) => input.checked)
       .map((input) => input.value);
+
+    /**
+     * The ordering the bug lived in, reproduced by hand.
+     *
+     * `form.reset()` restores the controls before any queued microtask runs,
+     * so no test written against it can see this. A reader's click runs them
+     * the other way round, and the three steps below are that order:
+     *
+     *   1. the browser fires `reset`
+     *   2. the stack empties, so queued microtasks run
+     *   3. ONLY NOW are the controls restored
+     *
+     * Deferred by a microtask, the group's re-render happens at step 2 and
+     * step 3 paints over it: the controlled value is still `wool` while the
+     * DOM shows `cotton`, until something unrelated re-renders. Deferred by a
+     * task, the work lands after step 3 and the DOM is put back.
+     */
+    it('should survive a reset that restores the controls after the microtask', async () => {
+      function Host() {
+        const [value, setValue] = useState('cotton');
+        return (
+          <form>
+            <DChoiceGroup
+              ariaLabel="Main material"
+              options={MATERIALS}
+              value={value}
+              onChange={setValue}
+            />
+          </form>
+        );
+      }
+      const { container } = render(<Host />);
+      fireEvent.click(screen.getByRole('radio', { name: 'Wool' }));
+      expect(chosen()).toEqual(['wool']);
+
+      const form = container.querySelector('form') as HTMLFormElement;
+
+      /* 1 and 2: the event, then the microtask checkpoint. */
+      form.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }));
+      await act(async () => { await Promise.resolve(); });
+
+      /*
+       * 3: what the browser's restore algorithm does to each control. Not
+       * wrapped in `act`, which would flush React's pending work and let it
+       * put the DOM back inside this very step — the thing being measured.
+       */
+      container.querySelectorAll('input').forEach((input) => {
+        // eslint-disable-next-line no-param-reassign
+        input.checked = input.defaultChecked;
+      });
+      expect(chosen()).toEqual(['cotton']);
+
+      await settle();
+
+      /* The value never moved, so the DOM has to come back to it. */
+      expect(chosen()).toEqual(['wool']);
+    });
+
+    /**
+     * The window the deferral opens. A task outlives the component easily —
+     * a reset that navigates away is the ordinary case — and this callback
+     * reaches the consumer's `onChange`, which has no business firing for a
+     * group that is gone.
+     */
+    it('should say nothing when the group unmounts before the reset lands', async () => {
+      const onChange = jest.fn();
+      const form = withReset(
+        <DChoiceGroup
+          ariaLabel="Main material"
+          options={MATERIALS}
+          defaultValue="wool"
+          onChange={onChange}
+        />,
+      );
+      fireEvent.click(screen.getByRole('radio', { name: 'Cotton' }));
+      onChange.mockClear();
+
+      form.reset();
+      cleanup();
+      await settle();
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
 
     it('should put an uncontrolled group back to its defaultValue', async () => {
       const form = withReset(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} defaultValue="wool" />);
