@@ -123,9 +123,17 @@ describe('useConfirmModal', () => {
 
     const cancel = screen.getByRole('button', { name: 'Cancel' });
     await user.click(cancel);
-    await user.click(cancel);
+    // The second one goes through `fireEvent`: by now the dialog is on its way
+    // out behind `pointer-events: none`, so whether `userEvent` would even
+    // deliver the click depends on how far the exit got. What is checked here
+    // is the guard, which is also what Enter on the focused button hits.
+    fireEvent.click(cancel);
 
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    // `close()` emits `onClose` from a microtask, so both calls have to be let
+    // through before counting: a `waitFor` would settle on its first try, with
+    // the second one still queued, and pass either way.
+    await act(async () => {});
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('should require matching critical code before enabling confirm', async () => {
