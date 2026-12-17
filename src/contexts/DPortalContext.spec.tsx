@@ -213,4 +213,40 @@ describe('DPortalContextProvider', () => {
       expect(document.activeElement).toBe(document.body);
     });
   });
+  // #1417 — `aria-modal` alone did not keep assistive technology out of the
+  // page behind an open panel.
+  describe('the content behind an open panel leaves the accessibility tree', () => {
+    it('marks the siblings of the portal node, and only while a panel is open', async () => {
+      const { container } = renderWithPortals();
+      expect(container).not.toHaveAttribute('inert');
+
+      fireEvent.click(screen.getByText('Open'));
+      await screen.findByText('Portal content');
+      expect(container).toHaveAttribute('inert');
+      expect(document.getElementById('d-portal')).not.toHaveAttribute('inert');
+
+      fireEvent.click(screen.getByText('Close'));
+      await waitFor(() => expect(container).not.toHaveAttribute('inert'));
+    });
+
+    it('leaves only the top panel reachable when they stack', async () => {
+      render(
+        <DContextProvider availablePortals={{ example: ParentPortal, second: ExamplePortal }}>
+          <StackedOpener />
+        </DContextProvider>,
+      );
+      fireEvent.click(screen.getByText('Open first'));
+      const parent = await screen.findByText('First portal');
+      expect(parent).not.toHaveAttribute('inert');
+
+      fireEvent.click(screen.getByText('Open second'));
+      await screen.findByText('Second portal');
+      expect(parent).toHaveAttribute('inert');
+
+      // Back to a single panel: the one underneath takes over and comes back.
+      fireEvent.keyDown(window, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByText('Second portal')).not.toBeInTheDocument());
+      expect(parent).not.toHaveAttribute('inert');
+    });
+  });
 });

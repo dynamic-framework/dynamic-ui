@@ -7,6 +7,7 @@ import {
   type ConfirmModalEntry,
 } from './confirmModalStore';
 import DConfirmModalUI from './DConfirmModalUI';
+import useInertBackgroundEffect from '../../hooks/useInertBackgroundEffect';
 
 type Props = {
   /** ID of the DOM element (portal node) to render the confirm modal into. */
@@ -37,6 +38,8 @@ export default function DConfirmModalContainer({ nodeId }: Props) {
     });
     return unsubscribe;
   }, [store]);
+
+  useInertBackgroundEffect(entries.length, nodeId);
 
   // Capture Escape keydown to close the top confirm modal without affecting
   // the underlying portal stack (which also handles Escape).
