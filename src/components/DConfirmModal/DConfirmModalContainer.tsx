@@ -96,7 +96,12 @@ export default function DConfirmModalContainer({ nodeId, lockScroll = true }: Pr
             onClick={entry.onCloseAction}
             role="presentation"
           />
-          <DConfirmModalUI entry={entry} />
+          {/*
+            Keyed by opening and not by id: reopening before the exit ends
+            reuses the wrapper, which is what cancels the animation, but the
+            dialog itself has to come back blank.
+          */}
+          <DConfirmModalUI key={entry.sequence ?? 0} entry={entry} />
         </motion.div>
       ))}
     </AnimatePresence>,

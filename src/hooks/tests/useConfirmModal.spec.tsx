@@ -165,6 +165,33 @@ describe('useConfirmModal', () => {
     expect(confirmButton).toBeEnabled();
   });
 
+  // The dialog outlives the entry by the length of its exit animation, and the
+  // id does not change between openings.
+  it('should come back blank when reopened before the exit finishes', async () => {
+    const user = userEvent.setup();
+    const { result } = renderHook(() => useConfirmModal({
+      title: 'Delete account',
+      message: 'This cannot be undone.',
+      critical: { code: 'DELETE', codeLabel: 'Confirmation code' },
+      onConfirm: jest.fn(),
+    }), { wrapper: Wrapper });
+
+    act(() => {
+      result.current.open();
+    });
+    await user.type(screen.getByLabelText('Confirmation code'), 'DELETE');
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+
+    // Cancel and reopen right away, well inside the exit animation.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    act(() => {
+      result.current.open();
+    });
+
+    expect(screen.getByLabelText('Confirmation code')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  });
+
   it('should deduplicate if open() is called multiple times before modal closes', () => {
     const onConfirm = jest.fn();
     const { result } = renderHook(() => useConfirmModal({

@@ -53,6 +53,8 @@ export default function useConfirmModal(
    * `onConfirm` on a modal the user already dismissed.
    */
   const isOpenRef = useRef(false);
+  /** Counts openings, so each one renders as a dialog of its own. */
+  const sequenceRef = useRef(0);
 
   const close = useCallback(() => {
     if (!isOpenRef.current) {
@@ -82,10 +84,12 @@ export default function useConfirmModal(
     // Remove any existing entry with this id to prevent duplicates on re-entrancy
     store.remove(idRef.current);
     isOpenRef.current = true;
+    sequenceRef.current += 1;
 
     store.push({
       ...config,
       id: idRef.current,
+      sequence: sequenceRef.current,
       onConfirmAction: handleConfirmAction,
       onCloseAction: close,
     });

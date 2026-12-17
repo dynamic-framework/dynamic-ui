@@ -8,8 +8,22 @@ import { useEffect } from 'react';
  */
 let lockCount = 0;
 
+/**
+ * Whether the lock is already applied. The scrollbar compensation is measured
+ * once and kept: with `overflow: hidden` in place the scrollbar is gone, so
+ * measuring again yields 0 and the page behind would jump sideways. It also
+ * covers reopening while an unlock is still pending.
+ */
+let isLocked = false;
+
 let observer: MutationObserver | undefined;
 let timer: number | undefined;
+
+/** How long to wait before looking again for the panels on their way out. */
+const UNLOCK_RETRY_MS = 300;
+
+/** Give up after this many looks and unlock anyway, rather than never. */
+const UNLOCK_MAX_RETRIES = 4;
 
 function clearPendingUnlock() {
   observer?.disconnect();
@@ -21,16 +35,21 @@ function clearPendingUnlock() {
 }
 
 function lock() {
+  if (isLocked) {
+    return;
+  }
   const { clientWidth } = document.documentElement;
   const { innerWidth } = window;
   const scrollbarWidth = clientWidth ? innerWidth - clientWidth : 0;
   document.body.style.overflow = 'hidden';
   document.body.style.paddingRight = `${Math.max(0, scrollbarWidth)}px`;
+  isLocked = true;
 }
 
 function unlock() {
   document.body.style.overflow = 'unset';
   document.body.style.paddingRight = '0px';
+  isLocked = false;
 }
 
 /**
@@ -38,8 +57,12 @@ function unlock() {
  * come back mid exit animation. Each step checks the counter again: an overlay
  * that opens while this is pending keeps the lock.
  */
-function scheduleUnlock() {
+function scheduleUnlock(retries = 0) {
   clearPendingUnlock();
+
+  if (lockCount > 0) {
+    return;
+  }
 
   if (!document.querySelector('.portal')) {
     unlock();
@@ -58,13 +81,20 @@ function scheduleUnlock() {
   });
   observer.observe(document.body, { childList: true, subtree: true });
 
-  // Fallback in case observer misses changes.
+  // Fallback in case the observer misses changes. It looks again instead of
+  // letting go blindly: an exit animation can outlast this wait, and giving
+  // the scroll back mid animation brings the scrollbar — and a sideways jump
+  // of the page behind — while the panel is still on screen.
   timer = window.setTimeout(() => {
+    clearPendingUnlock();
+    if (retries < UNLOCK_MAX_RETRIES) {
+      scheduleUnlock(retries + 1);
+      return;
+    }
     if (lockCount === 0) {
       unlock();
     }
-    clearPendingUnlock();
-  }, 300);
+  }, UNLOCK_RETRY_MS);
 }
 
 export default function useDisableBodyScrollEffect(disable: boolean) {
