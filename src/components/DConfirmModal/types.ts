@@ -27,6 +27,13 @@ export type ConfirmModalEntry = UseConfirmModalConfig & {
   id: string;
   onConfirmAction: () => Promise<void>;
   onCloseAction: () => void;
+  /**
+   * Which opening of this modal the entry belongs to. The id stays the same
+   * across openings, so without this a modal reopened before its exit animation
+   * ended would reuse the mounted dialog, and with it anything typed into the
+   * critical confirmation code.
+   */
+  sequence?: number;
 };
 
 /**

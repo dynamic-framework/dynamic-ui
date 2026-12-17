@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
 import {
   useConfirmModalStore,
   type ConfirmModalEntry,
 } from './confirmModalStore';
 import DConfirmModalUI from './DConfirmModalUI';
+import useDisableBodyScrollEffect from '../../hooks/useDisableBodyScrollEffect';
 
 type Props = {
   /** ID of the DOM element (portal node) to render the confirm modal into. */
   nodeId: string;
+  lockScroll?: boolean;
 };
 
 /**
@@ -27,7 +29,8 @@ type Props = {
  *   <DConfirmModalContainer nodeId="d-portal" />
  * </DContextProvider>
  */
-export default function DConfirmModalContainer({ nodeId }: Props) {
+export default function DConfirmModalContainer({ nodeId, lockScroll = true }: Props) {
+  const shouldReduceMotion = useReducedMotion();
   const store = useConfirmModalStore();
   const [entries, setEntries] = useState<ConfirmModalEntry[]>([]);
 
@@ -37,6 +40,8 @@ export default function DConfirmModalContainer({ nodeId }: Props) {
     });
     return unsubscribe;
   }, [store]);
+
+  useDisableBodyScrollEffect(lockScroll && entries.length > 0);
 
   // Capture Escape keydown to close the top confirm modal without affecting
   // the underlying portal stack (which also handles Escape).
@@ -63,7 +68,7 @@ export default function DConfirmModalContainer({ nodeId }: Props) {
 
   const portalNode = document.getElementById(nodeId);
 
-  if (!portalNode || entries.length === 0) {
+  if (!portalNode) {
     return null;
   }
 
@@ -74,15 +79,29 @@ export default function DConfirmModalContainer({ nodeId }: Props) {
           key={entry.id}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { delay: 0.3 } }}
-          transition={{ duration: 0.15, ease: 'linear' }}
+          // `pointerEvents` is not animated, it lands as soon as the exit
+          // starts: the dialog stays mounted for the animation, and nothing in
+          // it takes a click any more.
+          exit={{
+            opacity: 0,
+            pointerEvents: 'none',
+            transition: shouldReduceMotion ? { duration: 0 } : { delay: 0.3 },
+          }}
+          transition={shouldReduceMotion
+            ? { duration: 0 }
+            : { duration: 0.15, ease: 'linear' }}
         >
           <div
             className="backdrop backdrop-confirm-modal"
             onClick={entry.onCloseAction}
             role="presentation"
           />
-          <DConfirmModalUI entry={entry} />
+          {/*
+            Keyed by opening and not by id: reopening before the exit ends
+            reuses the wrapper, which is what cancels the animation, but the
+            dialog itself has to come back blank.
+          */}
+          <DConfirmModalUI key={entry.sequence ?? 0} entry={entry} />
         </motion.div>
       ))}
     </AnimatePresence>,
