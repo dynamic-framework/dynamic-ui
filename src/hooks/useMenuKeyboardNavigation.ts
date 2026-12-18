@@ -192,6 +192,7 @@ export default function useMenuKeyboardNavigation(
       // the Tab. Dismiss it here instead of walking the page with the menu
       // open, which a menu rendered in a portal would stay behind.
       event.preventDefault();
+      event.stopPropagation();
       closeMenu(true);
       return;
     }
