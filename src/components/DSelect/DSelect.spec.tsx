@@ -209,3 +209,44 @@ describe('<DSelect /> focus announcement', () => {
     expect(focusGuidance(container)).toBe('Custom guidance');
   });
 });
+
+describe('<DSelect /> menuWithMaxContent', () => {
+  const options = [
+    { label: 'A rather long option label that would wrap', value: '1' },
+    { label: 'Short', value: '2' },
+  ];
+
+  it('should size the menu to its content', () => {
+    const { container } = render(
+      <DSelect
+        id="componentId20"
+        options={options}
+        defaultMenuIsOpen
+        menuWithMaxContent
+      />,
+    );
+
+    const menu = container.querySelector('.d-select__menu') as HTMLElement;
+    const style = window.getComputedStyle(menu);
+
+    // `max-context` is not a CSS value: the browser dropped the declaration
+    // and the menu kept wrapping its options.
+    expect(style.width).toBe('max-content');
+    // The control is the floor, so the menu is never narrower than the field.
+    expect(style.minWidth).toBe('100%');
+  });
+
+  it('should keep the menu at the control width without the prop', () => {
+    const { container } = render(
+      <DSelect
+        id="componentId21"
+        options={options}
+        defaultMenuIsOpen
+      />,
+    );
+
+    expect(window.getComputedStyle(
+      container.querySelector('.d-select__menu') as HTMLElement,
+    ).width).toBe('100%');
+  });
+});
