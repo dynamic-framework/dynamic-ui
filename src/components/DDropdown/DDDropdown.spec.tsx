@@ -939,6 +939,22 @@ describe('<DDropdown />', () => {
       expect(getToggle()).toHaveFocus();
     });
 
+    it('should close a portal menu opened with the pointer when Tab is pressed', async () => {
+      // Focus never entered the menu, so the toggle is the one that sees the
+      // Tab: leaving the menu open would strand it at the end of <body>
+      // while focus walks the rest of the page.
+      const user = userEvent.setup();
+      render(<DDropdown actions={menuActions} asPortal />);
+
+      await user.click(getToggle());
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+
+      await user.keyboard('{Tab}');
+
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(getToggle()).toHaveFocus();
+    });
+
     it('should run the action, close the menu and return focus to the toggle on Enter', async () => {
       const user = userEvent.setup();
       const onClick = jest.fn();

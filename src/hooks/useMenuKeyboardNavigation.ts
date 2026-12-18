@@ -54,6 +54,7 @@ type MenuKeyboardNavigation = {
   triggerProps: {
     onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
     onMouseDown: () => void;
+    onClick: (event: React.MouseEvent<HTMLElement>) => void;
   };
   /** Closes the menu, optionally returning focus to the trigger. */
   closeMenu: (returnFocus?: boolean) => void;
@@ -178,6 +179,22 @@ export default function useMenuKeyboardNavigation(
     // Outside a portal the menu is a descendant of the wrapper, and its own
     // handler already dealt with the event.
     if (menuRef.current?.contains(event.target as Node)) return;
+    // Leave alone what the consumer already handled, and what a disabled
+    // trigger received: an `aria-disabled` element stays focusable, so it
+    // still gets the keys even though it must not act on them.
+    if (event.defaultPrevented) return;
+    if ((event.target as HTMLElement | null)?.closest('[disabled], [aria-disabled="true"]')) {
+      return;
+    }
+    if (event.key === 'Tab' && open) {
+      // Focus is still on the trigger (the menu was opened with the pointer,
+      // or it has no enabled items), so the menu's own handler never sees
+      // the Tab. Dismiss it here instead of walking the page with the menu
+      // open, which a menu rendered in a portal would stay behind.
+      event.preventDefault();
+      closeMenu(true);
+      return;
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const edge = event.key === 'ArrowDown' ? 'first' : 'last';
@@ -204,6 +221,13 @@ export default function useMenuKeyboardNavigation(
     }
   }, [closeMenu, focusEdgeItem, menuRef, onBeforeOpen, open, setOpen]);
 
+  const handleTriggerClick = useCallback((event: React.MouseEvent<HTMLElement>) => {
+    // A screen reader can activate the trigger with a synthesized click
+    // (`detail === 0`) without sending an Enter/Space keydown first. There is
+    // no pointer behind it, so it opens the menu like the keyboard does.
+    if (!open && event.detail === 0) pendingFocusRef.current = 'first';
+  }, [open]);
+
   // Moves focus into the menu when it was opened from the keyboard.
   useEffect(() => {
     if (!open) {
@@ -221,7 +245,12 @@ export default function useMenuKeyboardNavigation(
   // Roving tabindex: the menu exposes a single tab stop, and the arrow keys
   // move focus inside it. Before any interaction the stop sits on the first
   // enabled item.
-  const tabStopIndex = activeIndex >= 0 ? activeIndex : focusableIndexes[0];
+  // `activeIndex` can fall out of the list when the entries change (the
+  // focused item is removed or becomes disabled), so it is only reused while
+  // it still points at an enabled item.
+  const tabStopIndex = focusableIndexes.includes(activeIndex)
+    ? activeIndex
+    : focusableIndexes[0];
 
   const getItemProps = useCallback((index: number): MenuItemProps => ({
     ref: (element: HTMLElement | null) => { itemRefs.current[index] = element; },
@@ -237,6 +266,7 @@ export default function useMenuKeyboardNavigation(
       onKeyDown: handleTriggerKeyDown,
       // Opening with the pointer must not move focus into the menu.
       onMouseDown: () => { pendingFocusRef.current = null; },
+      onClick: handleTriggerClick,
     },
     closeMenu,
     focusItemAt,

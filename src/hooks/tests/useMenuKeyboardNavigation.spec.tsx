@@ -1,6 +1,6 @@
 /// <reference types="@testing-library/jest-dom" />
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo, useRef, useState } from 'react';
 import useMenuKeyboardNavigation from '../useMenuKeyboardNavigation';
@@ -14,6 +14,10 @@ type HarnessItem = {
 type HarnessProps = {
   items?: HarnessItem[];
   canFocusItems?: boolean;
+  /** Renders the trigger as an `aria-disabled` link, which stays focusable. */
+  triggerDisabled?: boolean;
+  /** The trigger handles the keys itself and prevents their default. */
+  triggerHandlesKeys?: boolean;
 };
 
 const defaultItems: HarnessItem[] = [
@@ -27,7 +31,14 @@ const defaultItems: HarnessItem[] = [
  * Minimal menu button: the hook owns focus and the keys, the component owns
  * the markup. It mirrors what a consumer has to wire up.
  */
-function MenuHarness({ items = defaultItems, canFocusItems = true }: HarnessProps) {
+function MenuHarness(
+  {
+    items = defaultItems,
+    canFocusItems = true,
+    triggerDisabled = false,
+    triggerHandlesKeys = false,
+  }: HarnessProps,
+) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
@@ -53,15 +64,33 @@ function MenuHarness({ items = defaultItems, canFocusItems = true }: HarnessProp
 
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div ref={triggerRef} onKeyDown={triggerProps.onKeyDown} onMouseDown={triggerProps.onMouseDown}>
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        Trigger
-      </button>
+    <div
+      ref={triggerRef}
+      onKeyDown={triggerProps.onKeyDown}
+      onMouseDown={triggerProps.onMouseDown}
+      onClick={triggerProps.onClick}
+    >
+      {triggerDisabled ? (
+        <a
+          href="/somewhere"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-disabled="true"
+          onClick={(event) => event.preventDefault()}
+        >
+          Trigger
+        </a>
+      ) : (
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          onKeyDown={(event) => { if (triggerHandlesKeys) event.preventDefault(); }}
+        >
+          Trigger
+        </button>
+      )}
       {open && (
         <ul ref={menuRef} role="menu" onKeyDown={menuProps.onKeyDown}>
           {items.map((item, index) => (item.isSeparator ? (
@@ -223,5 +252,75 @@ describe('useMenuKeyboardNavigation', () => {
 
     expect(screen.getByRole('menu')).toBeInTheDocument();
     expect(getTrigger()).toHaveFocus();
+  });
+  it('should close the menu with Tab pressed on the trigger', async () => {
+    const user = userEvent.setup();
+    render(<MenuHarness />);
+
+    // Opened with the pointer, focus never entered the menu, so its own
+    // handler cannot see the Tab.
+    await user.click(getTrigger());
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+
+    await user.keyboard('{Tab}');
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(getTrigger()).toHaveFocus();
+  });
+
+  it('should move focus into the menu on a synthesized click on the trigger', () => {
+    render(<MenuHarness />);
+
+    // A screen reader activates the trigger without an Enter/Space keydown.
+    fireEvent.click(getTrigger(), { detail: 0 });
+
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(getItem('Edit')).toHaveFocus();
+  });
+
+  it('should ignore the keys of a trigger rendered as disabled', async () => {
+    const user = userEvent.setup();
+    render(<MenuHarness triggerDisabled />);
+
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Trigger' })).toHaveFocus();
+
+    await user.keyboard('{ArrowDown}');
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('should ignore the keys the trigger already handled', async () => {
+    const user = userEvent.setup();
+    render(<MenuHarness triggerHandlesKeys />);
+
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('should move the tab stop to the first enabled item when the active one is disabled', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<MenuHarness />);
+
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{End}');
+    expect(getItem('Delete')).toHaveAttribute('tabindex', '0');
+
+    rerender(
+      <MenuHarness
+        items={[
+          { label: 'Edit' },
+          { label: 'Archived', disabled: true },
+          { label: 'Separator', isSeparator: true },
+          { label: 'Delete', disabled: true },
+        ]}
+      />,
+    );
+
+    // The menu always keeps a tab stop, on an enabled item.
+    expect(getItem('Edit')).toHaveAttribute('tabindex', '0');
   });
 });

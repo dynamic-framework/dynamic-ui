@@ -492,6 +492,7 @@ export default function DDropdown(
       className={classNames(`dropdown drop-${resolvedSide} d-inline-block`, className)}
       onKeyDown={triggerProps.onKeyDown}
       onMouseDown={triggerProps.onMouseDown}
+      onClick={triggerProps.onClick}
     >
       {ToggleElement}
       {open && (asPortal ? createPortal(menuItems, document.body) : menuItems)}
