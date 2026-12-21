@@ -29,6 +29,23 @@ Both are thin abstractions over the [headless entry of react-hot-toast](https://
   </DAlert>
 </Unstyled>
 
+<br />
+
+<Unstyled>
+  <DAlert color="warning">
+    <span>
+      The main entry of react-hot-toast and its headless entry carry{" "}
+      <strong>separate stores</strong>. Since this container reads the headless
+      one, a <code>toast</code> imported from <code>'react-hot-toast'</code> no
+      longer reaches it: its toasts are not rendered and its{" "}
+      <code>toast.dismiss(id)</code> does not close a toast dispatched with{" "}
+      <code>useDToast</code>. Use <code>dismiss</code> and <code>remove</code>{" "}
+      from <code>useDToast</code>, or import <code>toast</code> from{" "}
+      <code>'react-hot-toast/headless'</code>.
+    </span>
+  </DAlert>
+</Unstyled>
+
 ## Prerequisites
 
 Before calling `useDToast`, two things must be present in the component tree:
@@ -65,10 +82,10 @@ export function App() {
 ## `useDToast`
 
 Call `useDToast` inside any component that is a descendant of `DContextProvider`.
-It returns a single `toast` function.
+It returns the `toast` dispatcher and the two functions that close a toast.
 
 <Source
-  code={`const { toast } = useDToast();`}
+  code={`const { toast, dismiss, remove } = useDToast();`}
   language="tsx"
   dark
 />
@@ -80,7 +97,18 @@ It returns a single `toast` function.
 | `data` | `ToastData \| ((t: Toast) => Renderable)` | ✅ | Toast content. Pass a `ToastData` object to use the default `DToast` layout, or a render function for fully custom content. |
 | `toastProps` | `DToastOptions` | — | Per-toast overrides forwarded to react-hot-toast. |
 
-**Returns** `string` — the toast ID, which can be passed to react-hot-toast's `toast.dismiss(id)`, imported from `react-hot-toast/headless`, to programmatically close the toast.
+**Returns** `string` — the toast ID, which can be passed to `dismiss(id)` to programmatically close the toast.
+
+### Return value — `dismiss` and `remove`
+
+| Function | Signature | Description |
+|----------|-----------|-------------|
+| `dismiss` | `(id?: string) => void` | Starts the exit animation of the toast and unmounts it when it ends. Without `id`, every live toast is dismissed. |
+| `remove` | `(id?: string) => void` | Unmounts the toast right away, with no exit animation. Without `id`, every live toast is removed. |
+
+Both come from `react-hot-toast/headless`, the store this container reads.
+Outside a component — in a service, an interceptor or a custom toast — import
+`toast` from `react-hot-toast/headless` and use `toast.dismiss(id)`.
 
 ## `ToastData`
 

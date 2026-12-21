@@ -146,6 +146,57 @@ describe('DToastContainer', () => {
     expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
   });
 
+  it('resumes the delays when a hovered toast is removed under the pointer', () => {
+    const { container } = render(<DToastContainer />);
+
+    const hovered = showToast({ duration: Infinity });
+    fireEvent.mouseEnter(container.querySelector('.d-toast-item')!);
+
+    act(() => {
+      toast.dismiss(hovered);
+      jest.advanceTimersByTime(REMOVE_DELAY);
+    });
+    act(() => {
+      jest.advanceTimersByTime(REMOVE_DELAY);
+    });
+    expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
+
+    // The toast left with the pointer over it, so no mouseleave ever reaches
+    // it: a pause held by that toast would stop every later toast.
+    showToast({ duration: 1000 });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    act(() => {
+      jest.advanceTimersByTime(REMOVE_DELAY);
+    });
+    expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
+  });
+
+  it('keeps the delay held when the focus leaves a toast the pointer is still over', () => {
+    const { container } = render(<DToastContainer />);
+
+    showToast({ duration: 1000 });
+    const item = container.querySelector('.d-toast-item')!;
+
+    act(() => {
+      fireEvent.mouseEnter(item);
+      fireEvent.focus(item);
+      fireEvent.blur(item);
+      jest.advanceTimersByTime(5000);
+    });
+    expect(container.querySelector('.d-toast-item')).toBeInTheDocument();
+
+    act(() => {
+      fireEvent.mouseLeave(item);
+      jest.advanceTimersByTime(1000);
+    });
+    act(() => {
+      jest.advanceTimersByTime(REMOVE_DELAY);
+    });
+    expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
+  });
+
   it('holds the auto-dismiss delay while the pointer is over a toast', () => {
     const { container } = render(<DToastContainer />);
 

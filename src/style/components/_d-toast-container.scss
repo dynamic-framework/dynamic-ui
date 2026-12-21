@@ -5,9 +5,11 @@
 // component works under a Content Security Policy without `'unsafe-inline'`
 // (#1250).
 //
-// The container covers the viewport and lets every pointer event through; each
-// group anchors itself to one corner and only `.d-toast-item` takes the
-// pointer back.
+// The container is inset from the edges of the viewport and lets every pointer
+// event through; each group anchors itself to one of its corners and only
+// `.d-toast-item` takes the pointer back. The offset lives on the container and
+// not on the group, so a `containerStyle` that moves one edge keeps its meaning
+// instead of adding to it.
 
 .d-toast-container {
   --#{$prefix}toast-container-offset: #{$toast-container-offset};
@@ -18,7 +20,7 @@
   --#{$prefix}toast-item-animation-timing-function: #{$toast-item-animation-timing-function};
 
   position: fixed;
-  inset: 0;
+  inset: var(--#{$prefix}toast-container-offset);
   z-index: var(--#{$prefix}toast-container-z-index);
   pointer-events: none;
 }
@@ -32,31 +34,35 @@
   display: flex;
   flex-direction: column;
   gap: var(--#{$prefix}toast-container-gutter);
-  max-width: calc(100% - (var(--#{$prefix}toast-container-offset) * 2));
+  // An absolutely positioned box shrinks to fit the space left by its offsets,
+  // so a centered group would wrap its content at half the viewport. It takes
+  // the width of its widest toast instead, bounded by the container.
+  width: max-content;
+  max-width: 100%;
 }
 
 .d-toast-group-top-left,
 .d-toast-group-top-center,
 .d-toast-group-top-right {
-  top: var(--#{$prefix}toast-container-offset);
+  top: 0;
 }
 
 .d-toast-group-bottom-left,
 .d-toast-group-bottom-center,
 .d-toast-group-bottom-right {
-  bottom: var(--#{$prefix}toast-container-offset);
+  bottom: 0;
   flex-direction: column-reverse;
 }
 
 .d-toast-group-top-left,
 .d-toast-group-bottom-left {
-  left: var(--#{$prefix}toast-container-offset);
+  left: 0;
   align-items: flex-start;
 }
 
 .d-toast-group-top-right,
 .d-toast-group-bottom-right {
-  right: var(--#{$prefix}toast-container-offset);
+  right: 0;
   align-items: flex-end;
 }
 

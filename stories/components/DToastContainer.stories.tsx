@@ -1,5 +1,4 @@
 import { Meta, StoryObj } from '@storybook/react-vite';
-import { toast as reactToast } from 'react-hot-toast/headless';
 
 import { DContextProvider } from '../../src';
 import DButton from '../../src/components/DButton';
@@ -78,7 +77,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 function ToastDispatcher() {
-  const { toast } = useDToast();
+  const { toast, dismiss } = useDToast();
 
   return (
     // Centered so the toasts of the six positions never land on the buttons.
@@ -115,7 +114,7 @@ function ToastDispatcher() {
         text="Dismiss all"
         variant="link"
         color="secondary"
-        onClick={() => reactToast.dismiss()}
+        onClick={() => dismiss()}
       />
     </div>
   );

@@ -7,6 +7,7 @@ import type { DefaultToastOptions, Toast, ToastPosition } from 'react-hot-toast/
 
 import { PREFIX_BS } from '../config';
 import DToastItem from './DToastItem';
+import useToastPause from './useToastPause';
 
 /**
  * Props for `DToastContainer`. This component must be placed once near the root
@@ -100,7 +101,7 @@ export default function DToastContainer(
   }), [toastOptions]);
 
   const { toasts, handlers } = useToaster(options);
-  const { startPause, endPause } = handlers;
+  const pause = useToastPause(handlers.startPause, handlers.endPause);
 
   const groups = useMemo(() => toasts.reduce<ToastGroups>((accumulator, toast) => {
     const toastPosition = toast.position ?? position;
@@ -142,8 +143,7 @@ export default function DToastContainer(
               <DToastItem
                 key={toast.id}
                 toast={toast}
-                onPause={startPause}
-                onResume={endPause}
+                pause={pause}
               />
             ))}
           </div>

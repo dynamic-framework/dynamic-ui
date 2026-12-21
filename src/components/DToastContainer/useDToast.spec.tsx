@@ -23,6 +23,7 @@ jest.mock('react-hot-toast/headless', () => {
   const actualModule = jest.requireActual('react-hot-toast/headless');
   const mockCustom = jest.fn();
   const mockDismiss = jest.fn();
+  const mockRemove = jest.fn();
 
   return {
     ...actualModule,
@@ -32,6 +33,7 @@ jest.mock('react-hot-toast/headless', () => {
       /* eslint-enable */
       custom: mockCustom,
       dismiss: mockDismiss,
+      remove: mockRemove,
     },
   };
   /* eslint-enable */
@@ -41,6 +43,8 @@ jest.mock('react-hot-toast/headless', () => {
 const mockCustom = (reactHotToast.custom as jest.MockedFunction<typeof reactHotToast.custom>);
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const mockDismiss = (reactHotToast.dismiss as jest.MockedFunction<typeof reactHotToast.dismiss>);
+// eslint-disable-next-line @typescript-eslint/unbound-method
+const mockRemove = (reactHotToast.remove as jest.MockedFunction<typeof reactHotToast.remove>);
 
 const renderWithContext = (hook: UseDToastHook) => renderHook(hook, {
   wrapper: ({ children }) => (
@@ -61,6 +65,18 @@ describe('useDToast', () => {
 
     expect(result.current).toHaveProperty('toast');
     expect(typeof result.current.toast).toBe('function');
+  });
+
+  it('should dismiss and remove through the headless store', () => {
+    const { result } = renderWithContext(() => useDToast());
+
+    act(() => {
+      result.current.dismiss('to-dismiss');
+      result.current.remove('to-remove');
+    });
+
+    expect(mockDismiss).toHaveBeenCalledWith('to-dismiss');
+    expect(mockRemove).toHaveBeenCalledWith('to-remove');
   });
 
   it('should call reactHotToast.custom with function data', () => {

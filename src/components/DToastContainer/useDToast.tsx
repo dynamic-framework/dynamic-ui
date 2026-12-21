@@ -60,7 +60,8 @@ export interface DToastOptions {
  * - The calling component must be inside `DContextProvider` (provides icon context).
  * - `DToastContainer` must be present somewhere in the component tree as a render target.
  *
- * @returns {{ toast }} Object containing a `toast` dispatcher function.
+ * @returns {{ toast, dismiss, remove }} The toast dispatcher and the functions
+ * that close a toast programmatically.
  * @requires DContextProvider
  * @requires DToastContainer
  * @example
@@ -78,7 +79,7 @@ export default function useDToast() {
    * Dispatches a toast notification rendered as a `DToast` component.
    * When `data` is a `ToastData` object, the default DToast layout is used.
    * When `data` is a render function, full custom content is rendered instead.
-   * Returns the toast ID, which can be passed to `reactHotToast.dismiss(id)`.
+   * Returns the toast ID, which can be passed to `dismiss(id)`.
    * @param data - Toast content as `ToastData` or a render function for custom layouts.
    * @param toastProps - Optional per-toast overrides: id, duration, position.
    */
@@ -167,7 +168,28 @@ export default function useDToast() {
     }, toastProps);
   }, [xLg]);
 
+  /**
+   * Closes a toast, or every toast when called without an id.
+   * The container reads the store of `react-hot-toast/headless`, which is not
+   * the one of the main entry: a `toast.dismiss` imported from
+   * `react-hot-toast` does not reach it.
+   * @param id - Id returned by `toast`. Without it, every live toast closes.
+   */
+  const dismiss = useCallback((id?: string) => {
+    reactHotToast.dismiss(id);
+  }, []);
+
+  /**
+   * Removes a toast with no exit animation, or every toast without an id.
+   * @param id - Id returned by `toast`. Without it, every live toast is removed.
+   */
+  const remove = useCallback((id?: string) => {
+    reactHotToast.remove(id);
+  }, []);
+
   return {
     toast,
+    dismiss,
+    remove,
   };
 }
