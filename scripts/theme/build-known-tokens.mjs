@@ -5,6 +5,12 @@
 // comprobar que un `var(--bs-…)` de un theme apunta a algo que existe, y
 // theme-validate para saber qué tokens define la librería.
 //
+// Recoge toda custom property declarada, lleve o no el prefijo del sistema.
+// Hasta #1430 solo recogía las `--bs-*` y el CSS declaraba una sin prefijo
+// (`--font-weight-active-text`, del stepper de escritorio), que quedaba fuera
+// del inventario sin que nada lo avisara. Esa se renombró con prefijo; recoger
+// todas es lo que mantiene el inventario igual al CSS si vuelve a aparecer una.
+//
 //   node scripts/theme/build-known-tokens.mjs [dist/css/dynamic-ui.css]
 //   node scripts/theme/build-known-tokens.mjs --check [dist/css/dynamic-ui.css]
 //
@@ -25,6 +31,20 @@ import process from 'node:process';
 const DEFAULT_CSS = 'dist/css/dynamic-ui.css';
 const OUT = new URL('./known-tokens.json', import.meta.url);
 
+// Posición de declaración —detrás de `{` o de `;`—, como en
+// scripts/check-css-vars.mjs: es la única en la que una custom property puede
+// declararse, así que un selector con doble guion
+// (`.react-datepicker__header--time--only:hover`) no entra como token.
+const DECLARATION = /[{;]\s*(--[\w-]+)\s*:/g;
+
+/** Los nombres de custom property que declara un CSS, ordenados y sin repetir. */
+function declared(css) {
+  // Los comentarios se blanquean antes de buscar: la cabecera de licencia y
+  // los comentarios de sección son texto, no declaraciones.
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, ' ');
+  return [...new Set([...code.matchAll(DECLARATION)].map(([, name]) => name))].sort();
+}
+
 function main(argv) {
   const args = argv.slice(2);
   const check = args.includes('--check');
@@ -43,7 +63,7 @@ function main(argv) {
     return 2;
   }
 
-  const tokens = [...new Set(css.match(/--bs-[A-Za-z0-9_-]+(?=\s*:)/g) ?? [])].sort();
+  const tokens = declared(css);
 
   if (check) {
     let versioned;
