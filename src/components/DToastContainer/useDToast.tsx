@@ -7,7 +7,7 @@ import {
   Toast,
   ToastPosition,
   ValueFunction,
-} from 'react-hot-toast';
+} from 'react-hot-toast/headless';
 import classNames from 'classnames';
 import DToast from '../DToast/DToast';
 import DIcon from '../DIcon';
@@ -101,10 +101,9 @@ export default function useDToast() {
       closeAriaLabel = 'Close',
     } = data;
 
-    return reactHotToast.custom(({ id, visible }) => {
-      if (!visible) {
-        return null;
-      }
+    // `visible` is not read: the toast stays mounted while `.d-toast-item`
+    // animates it out, and the container unmounts it when the animation ends.
+    return reactHotToast.custom(({ id }) => {
       if (!description) {
         return (
           <DToast

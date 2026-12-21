@@ -1,6 +1,6 @@
 import { act, render, renderHook } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { toast as reactHotToast, Toast } from 'react-hot-toast';
+import { toast as reactHotToast, Toast } from 'react-hot-toast/headless';
 import { DContextProvider } from '../../contexts';
 import useDToast from './useDToast';
 
@@ -18,9 +18,9 @@ const createMockToast = (overrides: Partial<Pick<Toast, 'id' | 'visible'>> = {})
 });
 
 // Mock react-hot-toast
-jest.mock('react-hot-toast', () => {
+jest.mock('react-hot-toast/headless', () => {
   /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
-  const actualModule = jest.requireActual('react-hot-toast');
+  const actualModule = jest.requireActual('react-hot-toast/headless');
   const mockCustom = jest.fn();
   const mockDismiss = jest.fn();
 
@@ -128,7 +128,7 @@ describe('useDToast', () => {
     expect(mockCustom).toHaveBeenCalledWith(expect.any(Function), toastProps);
   });
 
-  it('should return null when toast is not visible', () => {
+  it('should keep rendering the toast while it animates out', () => {
     const { result } = renderWithContext(() => useDToast());
 
     act(() => {
@@ -137,10 +137,16 @@ describe('useDToast', () => {
       });
     });
 
+    // The container unmounts the toast when the exit animation ends; the
+    // render function keeps the content on screen while it plays.
     const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
-    const toastElement = renderFunction(createMockToast({ visible: false }));
+    const { container } = render(
+      <DContextProvider>
+        {renderFunction(createMockToast({ visible: false }))}
+      </DContextProvider>,
+    );
 
-    expect(toastElement).toBeNull();
+    expect(container.querySelector('.toast-title')).toHaveTextContent('Test Title');
   });
 
   it('should use custom close icon', () => {

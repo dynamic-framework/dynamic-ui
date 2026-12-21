@@ -15,7 +15,7 @@ import DAlert from "../../src/components/DAlert/DAlert";
 ![Shield Badge](https://img.shields.io/badge/Abstraction%20Component-4848b7)
 
 The toast pattern combines two pieces: a **`DToastContainer`** component (the render target) and the **`useDToast`** hook (the dispatcher).
-Both are thin abstractions over [react-hot-toast](https://react-hot-toast.com/docs) that integrate with the Dynamic UI icon context and component system.
+Both are thin abstractions over the [headless entry of react-hot-toast](https://react-hot-toast.com/docs/use-toaster) that integrate with the Dynamic UI icon context and component system: react-hot-toast keeps the store of the toasts, and the markup, the position and the animations are the library's own, in the static stylesheet. No rule reaches the document at runtime, so the toasts work under a Content Security Policy without `'unsafe-inline'`.
 
 <br />
 
@@ -80,7 +80,7 @@ It returns a single `toast` function.
 | `data` | `ToastData \| ((t: Toast) => Renderable)` | ✅ | Toast content. Pass a `ToastData` object to use the default `DToast` layout, or a render function for fully custom content. |
 | `toastProps` | `DToastOptions` | — | Per-toast overrides forwarded to react-hot-toast. |
 
-**Returns** `string` — the toast ID, which can be passed to react-hot-toast's `toast.dismiss(id)` to programmatically close the toast.
+**Returns** `string` — the toast ID, which can be passed to react-hot-toast's `toast.dismiss(id)`, imported from `react-hot-toast/headless`, to programmatically close the toast.
 
 ## `ToastData`
 
@@ -108,7 +108,7 @@ Props accepted by `DToastContainer`.
 | `gutter` | `number` | `8` | Gap in pixels between stacked toasts. |
 | `containerClassName` | `string` | — | Additional CSS class applied to the portal container `<div>`. |
 | `containerStyle` | `CSSProperties` | — | Inline styles applied to the portal container `<div>`. |
-| `toastOptions` | `DefaultToastOptions` | — | Default options merged into every toast rendered inside this container. |
+| `toastOptions` | `DefaultToastOptions` | — | Default options merged into every toast rendered inside this container. Its `removeDelay` defaults to the 300 ms of the exit animation. |
 
 ---
 
@@ -294,6 +294,7 @@ export function App() {
 
 Pass a render function as the first argument to `toast` for fully custom content.
 The function receives the react-hot-toast `Toast` object, which includes `id` and `visible`.
+`visible` turns `false` while the toast animates out, right before the container unmounts it: return `null` there only if you do not want the exit animation.
 
 <Unstyled>
   <div
@@ -309,11 +310,9 @@ The function receives the react-hot-toast `Toast` object, which includes `id` an
 <Source
   code={`
 import { DButton } from '@dynamic-framework/ui-react';
-import { toast as reactToast, Toast } from 'react-hot-toast';
+import { toast as reactToast, Toast } from 'react-hot-toast/headless';
 
-export function CustomToastExample({ id, visible }: Toast) {
-  if (!visible) return null;
-
+export function CustomToastExample({ id }: Toast) {
   return (
     <div className="bg-secondary-subtle rounded-2 p-4 text-center">
       <p className="fw-bold mt-0">Toast!</p>

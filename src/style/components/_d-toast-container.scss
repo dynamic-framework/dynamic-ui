@@ -1,0 +1,178 @@
+// Toast container
+//
+// Everything the toasts need to be placed and animated lives here, in the
+// static stylesheet: no rule is written to the document at runtime, so the
+// component works under a Content Security Policy without `'unsafe-inline'`
+// (#1250).
+//
+// The container covers the viewport and lets every pointer event through; each
+// group anchors itself to one corner and only `.d-toast-item` takes the
+// pointer back.
+
+.d-toast-container {
+  --#{$prefix}toast-container-offset: #{$toast-container-offset};
+  --#{$prefix}toast-container-gutter: #{$toast-container-gutter};
+  --#{$prefix}toast-container-z-index: #{$toast-container-z-index};
+  --#{$prefix}toast-item-animation-duration: #{$toast-item-animation-duration};
+  --#{$prefix}toast-item-animation-distance: #{$toast-item-animation-distance};
+  --#{$prefix}toast-item-animation-timing-function: #{$toast-item-animation-timing-function};
+
+  position: fixed;
+  inset: 0;
+  z-index: var(--#{$prefix}toast-container-z-index);
+  pointer-events: none;
+}
+
+// A group grows from the edge it is anchored to, so the stacking order is the
+// order of the children: the container renders the newest toast first, and
+// `flex-direction` decides whether it sits next to the edge or at the end of
+// the stack.
+.d-toast-group {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--#{$prefix}toast-container-gutter);
+  max-width: calc(100% - (var(--#{$prefix}toast-container-offset) * 2));
+}
+
+.d-toast-group-top-left,
+.d-toast-group-top-center,
+.d-toast-group-top-right {
+  top: var(--#{$prefix}toast-container-offset);
+}
+
+.d-toast-group-bottom-left,
+.d-toast-group-bottom-center,
+.d-toast-group-bottom-right {
+  bottom: var(--#{$prefix}toast-container-offset);
+  flex-direction: column-reverse;
+}
+
+.d-toast-group-top-left,
+.d-toast-group-bottom-left {
+  left: var(--#{$prefix}toast-container-offset);
+  align-items: flex-start;
+}
+
+.d-toast-group-top-right,
+.d-toast-group-bottom-right {
+  right: var(--#{$prefix}toast-container-offset);
+  align-items: flex-end;
+}
+
+.d-toast-group-top-center,
+.d-toast-group-bottom-center {
+  left: 50%;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+// `reverseOrder`: the newest toast goes to the end of the stack instead of
+// next to the edge.
+.d-toast-group-top-left.d-toast-group-reverse,
+.d-toast-group-top-center.d-toast-group-reverse,
+.d-toast-group-top-right.d-toast-group-reverse {
+  flex-direction: column-reverse;
+}
+
+.d-toast-group-bottom-left.d-toast-group-reverse,
+.d-toast-group-bottom-center.d-toast-group-reverse,
+.d-toast-group-bottom-right.d-toast-group-reverse {
+  flex-direction: column;
+}
+
+.d-toast-item {
+  max-width: 100%;
+  pointer-events: auto;
+  animation-duration: var(--#{$prefix}toast-item-animation-duration);
+  animation-timing-function: var(--#{$prefix}toast-item-animation-timing-function);
+  animation-fill-mode: both;
+}
+
+// The toast enters from the edge it is anchored to, and leaves the same way.
+// The exit animation lasts as long as `TOAST_REMOVE_DELAY` in
+// `DToastContainer.tsx`, the `removeDelay` the container gives react-hot-toast,
+// which is what keeps the toast mounted while it plays.
+.d-toast-group-top-left .d-toast-item,
+.d-toast-group-top-center .d-toast-item,
+.d-toast-group-top-right .d-toast-item {
+  animation-name: d-toast-enter-top;
+}
+
+.d-toast-group-top-left .d-toast-item-exit,
+.d-toast-group-top-center .d-toast-item-exit,
+.d-toast-group-top-right .d-toast-item-exit {
+  animation-name: d-toast-exit-top;
+}
+
+.d-toast-group-bottom-left .d-toast-item,
+.d-toast-group-bottom-center .d-toast-item,
+.d-toast-group-bottom-right .d-toast-item {
+  animation-name: d-toast-enter-bottom;
+}
+
+.d-toast-group-bottom-left .d-toast-item-exit,
+.d-toast-group-bottom-center .d-toast-item-exit,
+.d-toast-group-bottom-right .d-toast-item-exit {
+  animation-name: d-toast-exit-bottom;
+}
+
+@keyframes d-toast-enter-top {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--#{$prefix}toast-item-animation-distance) * -1));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes d-toast-exit-top {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--#{$prefix}toast-item-animation-distance) * -1));
+  }
+}
+
+@keyframes d-toast-enter-bottom {
+  from {
+    opacity: 0;
+    transform: translateY(var(--#{$prefix}toast-item-animation-distance));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes d-toast-exit-bottom {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(var(--#{$prefix}toast-item-animation-distance));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d-toast-item {
+    animation: none;
+  }
+
+  // Without the animation the toast on its way out would stay in place until
+  // it is unmounted.
+  .d-toast-item-exit {
+    opacity: 0;
+  }
+}
