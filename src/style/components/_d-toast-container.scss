@@ -96,9 +96,9 @@
 }
 
 // The toast enters from the edge it is anchored to, and leaves the same way.
-// The exit animation lasts as long as `TOAST_REMOVE_DELAY` in
-// `DToastContainer.tsx`, the `removeDelay` the container gives react-hot-toast,
-// which is what keeps the toast mounted while it plays.
+// `DToastItem` removes it when its exit animation ends, so the duration below
+// is the one that governs: a theme that changes it changes how long the toast
+// stays on screen, with nothing to keep in sync in the TypeScript.
 .d-toast-group-top-left .d-toast-item,
 .d-toast-group-top-center .d-toast-item,
 .d-toast-group-top-right .d-toast-item {
@@ -171,14 +171,11 @@
   }
 }
 
+// The animations are instantaneous instead of removed: no motion reaches the
+// screen, and the `animationend` that unmounts the toast on its way out still
+// fires, so it does not hold its place in the stack until the fallback delay.
 @media (prefers-reduced-motion: reduce) {
   .d-toast-item {
-    animation: none;
-  }
-
-  // Without the animation the toast on its way out would stay in place until
-  // it is unmounted.
-  .d-toast-item-exit {
-    opacity: 0;
+    animation-duration: 1ms;
   }
 }

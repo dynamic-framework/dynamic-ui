@@ -1,12 +1,33 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { toast } from 'react-hot-toast/headless';
 
+import type { CSSProperties } from 'react';
 import type { ToastOptions } from 'react-hot-toast/headless';
 
 import DToastContainer from './DToastContainer';
 
-/** Time the container gives react-hot-toast to animate the toast out. */
-const REMOVE_DELAY = 300;
+/**
+ * Fallback before a dismissed toast is removed, read from the stylesheet. In
+ * jsdom nothing computes, so it is the default of `useToastExitDelay`.
+ */
+const FALLBACK_REMOVE_DELAY = 300;
+
+/**
+ * An interaction and the time that follows it go in separate `act` blocks: the
+ * state update of the first is flushed when its block ends, and only then does
+ * react-hot-toast hold or resume the delays. Together, the timers would run
+ * before the pause ever reached the store.
+ */
+const interact = (interaction: () => void) => {
+  act(interaction);
+};
+
+/** jsdom runs no animation: the exit of a toast is fired by hand. */
+const endExitAnimation = (item: Element) => {
+  act(() => {
+    fireEvent.animationEnd(item);
+  });
+};
 
 const showToast = (options?: ToastOptions) => {
   let id = '';
@@ -100,20 +121,17 @@ describe('DToastContainer', () => {
 
     showToast();
 
-    // The dismissal and the removal are two state updates: react-hot-toast
-    // schedules the second one in the effect that follows the first.
     act(() => {
       jest.advanceTimersByTime(1000);
     });
-    expect(container.querySelector('.d-toast-item')).toHaveClass('d-toast-item-exit');
+    const item = container.querySelector('.d-toast-item')!;
+    expect(item).toHaveClass('d-toast-item-exit');
 
-    act(() => {
-      jest.advanceTimersByTime(REMOVE_DELAY);
-    });
+    endExitAnimation(item);
     expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
   });
 
-  it('marks the toast on its way out and unmounts it when the exit ends', () => {
+  it('marks the toast on its way out and unmounts it when its exit animation ends', () => {
     const { container } = render(<DToastContainer />);
 
     const id = showToast({ duration: Infinity });
@@ -121,22 +139,77 @@ describe('DToastContainer', () => {
     act(() => {
       toast.dismiss(id);
     });
-    expect(container.querySelector('.d-toast-item')).toHaveClass('d-toast-item-exit');
+    const item = container.querySelector('.d-toast-item')!;
+    expect(item).toHaveClass('d-toast-item-exit');
+
+    // The removal follows the animation, not a fixed delay, so a theme is free
+    // to change `--bs-toast-item-animation-duration`.
+    endExitAnimation(item);
+    expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
+  });
+
+  it('ignores the animation of the content of the toast', () => {
+    const { container } = render(<DToastContainer />);
+
+    const id = showToast({ duration: Infinity });
+    act(() => {
+      toast.dismiss(id);
+    });
 
     act(() => {
-      jest.advanceTimersByTime(REMOVE_DELAY);
+      fireEvent.animationEnd(container.querySelector('.toast')!);
+    });
+
+    expect(container.querySelector('.d-toast-item')).toBeInTheDocument();
+  });
+
+  it('removes a toast that never animates with the fallback delay', () => {
+    const { container } = render(<DToastContainer />);
+
+    const id = showToast({ duration: Infinity });
+    act(() => {
+      toast.dismiss(id);
+    });
+
+    act(() => {
+      jest.advanceTimersByTime(FALLBACK_REMOVE_DELAY);
     });
     expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
   });
 
-  it('keeps the removeDelay of toastOptions over the default of the container', () => {
+  it('takes the fallback delay from the duration the stylesheet gives the exit', () => {
+    const { container } = render(
+      <DToastContainer
+        containerStyle={{ '--bs-toast-item-animation-duration': '800ms' } as CSSProperties}
+      />,
+    );
+
+    const id = showToast({ duration: Infinity });
+    // The removal is scheduled in the effect that follows the dismissal, so
+    // the delay only starts counting once this block commits.
+    act(() => {
+      toast.dismiss(id);
+    });
+
+    act(() => {
+      jest.advanceTimersByTime(FALLBACK_REMOVE_DELAY);
+    });
+    expect(container.querySelector('.d-toast-item')).toBeInTheDocument();
+
+    act(() => {
+      jest.advanceTimersByTime(800 - FALLBACK_REMOVE_DELAY);
+    });
+    expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
+  });
+
+  it('takes the removeDelay of toastOptions as the fallback', () => {
     const { container } = render(<DToastContainer toastOptions={{ removeDelay: 2000 }} />);
 
     const id = showToast({ duration: Infinity });
 
     act(() => {
       toast.dismiss(id);
-      jest.advanceTimersByTime(REMOVE_DELAY);
+      jest.advanceTimersByTime(FALLBACK_REMOVE_DELAY);
     });
     expect(container.querySelector('.d-toast-item')).toBeInTheDocument();
 
@@ -150,15 +223,12 @@ describe('DToastContainer', () => {
     const { container } = render(<DToastContainer />);
 
     const hovered = showToast({ duration: Infinity });
-    fireEvent.mouseEnter(container.querySelector('.d-toast-item')!);
+    interact(() => fireEvent.mouseEnter(container.querySelector('.d-toast-item')!));
 
     act(() => {
       toast.dismiss(hovered);
-      jest.advanceTimersByTime(REMOVE_DELAY);
     });
-    act(() => {
-      jest.advanceTimersByTime(REMOVE_DELAY);
-    });
+    endExitAnimation(container.querySelector('.d-toast-item')!);
     expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
 
     // The toast left with the pointer over it, so no mouseleave ever reaches
@@ -167,9 +237,7 @@ describe('DToastContainer', () => {
     act(() => {
       jest.advanceTimersByTime(1000);
     });
-    act(() => {
-      jest.advanceTimersByTime(REMOVE_DELAY);
-    });
+    endExitAnimation(container.querySelector('.d-toast-item')!);
     expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
   });
 
@@ -179,21 +247,19 @@ describe('DToastContainer', () => {
     showToast({ duration: 1000 });
     const item = container.querySelector('.d-toast-item')!;
 
+    interact(() => fireEvent.mouseEnter(item));
+    interact(() => fireEvent.focus(item));
+    interact(() => fireEvent.blur(item));
     act(() => {
-      fireEvent.mouseEnter(item);
-      fireEvent.focus(item);
-      fireEvent.blur(item);
       jest.advanceTimersByTime(5000);
     });
-    expect(container.querySelector('.d-toast-item')).toBeInTheDocument();
+    expect(container.querySelector('.d-toast-item')).not.toHaveClass('d-toast-item-exit');
 
+    interact(() => fireEvent.mouseLeave(item));
     act(() => {
-      fireEvent.mouseLeave(item);
       jest.advanceTimersByTime(1000);
     });
-    act(() => {
-      jest.advanceTimersByTime(REMOVE_DELAY);
-    });
+    endExitAnimation(container.querySelector('.d-toast-item')!);
     expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
   });
 
@@ -203,19 +269,17 @@ describe('DToastContainer', () => {
     showToast({ duration: 1000 });
     const item = container.querySelector('.d-toast-item')!;
 
+    interact(() => fireEvent.mouseEnter(item));
     act(() => {
-      fireEvent.mouseEnter(item);
       jest.advanceTimersByTime(5000);
     });
-    expect(container.querySelector('.d-toast-item')).toBeInTheDocument();
+    expect(container.querySelector('.d-toast-item')).not.toHaveClass('d-toast-item-exit');
 
+    interact(() => fireEvent.mouseLeave(item));
     act(() => {
-      fireEvent.mouseLeave(item);
       jest.advanceTimersByTime(1000);
     });
-    act(() => {
-      jest.advanceTimersByTime(REMOVE_DELAY);
-    });
+    endExitAnimation(container.querySelector('.d-toast-item')!);
     expect(container.querySelector('.d-toast-item')).not.toBeInTheDocument();
   });
 });

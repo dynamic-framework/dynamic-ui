@@ -133,10 +133,10 @@ Props accepted by `DToastContainer`.
 |------|------|---------|-------------|
 | `position` | `ToastPosition` | `'bottom-center'` | Default position for toasts that do not specify their own `position`. |
 | `reverseOrder` | `boolean` | `false` | When `true`, new toasts appear at the bottom of the stack instead of the top. |
-| `gutter` | `number` | `8` | Gap in pixels between stacked toasts. |
+| `gutter` | `number` | `8` | Gap in pixels between stacked toasts. Without it the gap is the one of the stylesheet, `--bs-toast-container-gutter`, which a theme can change. |
 | `containerClassName` | `string` | — | Additional CSS class applied to the portal container `<div>`. |
 | `containerStyle` | `CSSProperties` | — | Inline styles applied to the portal container `<div>`. |
-| `toastOptions` | `DefaultToastOptions` | — | Default options merged into every toast rendered inside this container. Its `removeDelay` defaults to the 300 ms of the exit animation. |
+| `toastOptions` | `DefaultToastOptions` | — | Default options merged into every toast rendered inside this container. A dismissed toast is unmounted when its exit animation ends, so `removeDelay` only applies to a toast that never animates. |
 
 ---
 

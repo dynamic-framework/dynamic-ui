@@ -27,9 +27,9 @@ Use the controls to compare the six positions, \`reverseOrder\` and \`gutter\`: 
 | Variable                                               | Classes              | Type            | Description                                  |
 |--------------------------------------------------------|----------------------|-----------------|----------------------------------------------|
 | --${PREFIX_BS}toast-container-offset                     | .d-toast-container   | css length unit | Distance from the edges of the viewport      |
-| --${PREFIX_BS}toast-container-gutter                     | .d-toast-container   | css length unit | Gap between stacked toasts, set by \`gutter\`  |
+| --${PREFIX_BS}toast-container-gutter                     | .d-toast-container   | css length unit | Gap between stacked toasts; the \`gutter\` prop overrides it |
 | --${PREFIX_BS}toast-container-z-index                    | .d-toast-container   | number          | Stacking order of the container              |
-| --${PREFIX_BS}toast-item-animation-duration              | .d-toast-container   | css time        | Length of the enter and exit animations      |
+| --${PREFIX_BS}toast-item-animation-duration              | .d-toast-container   | css time        | Length of the enter and exit animations, and so of how long a dismissed toast stays mounted |
 | --${PREFIX_BS}toast-item-animation-distance              | .d-toast-container   | css length unit | Distance the toast travels while it animates |
 | --${PREFIX_BS}toast-item-animation-timing-function       | .d-toast-container   | css easing      | Easing of the enter and exit animations      |
         `,
@@ -130,6 +130,5 @@ export const Default: Story = {
   args: {
     position: 'bottom-center',
     reverseOrder: false,
-    gutter: 8,
   },
 };

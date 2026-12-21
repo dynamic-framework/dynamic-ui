@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import classNames from 'classnames';
 import { useToaster } from 'react-hot-toast/headless';
 
@@ -7,6 +7,7 @@ import type { DefaultToastOptions, Toast, ToastPosition } from 'react-hot-toast/
 
 import { PREFIX_BS } from '../config';
 import DToastItem from './DToastItem';
+import useToastExitDelay from './useToastExitDelay';
 import useToastPause from './useToastPause';
 
 /**
@@ -40,19 +41,12 @@ export type DToastContainerProps = {
    */
   toastOptions?: DefaultToastOptions;
   /**
-   * Gap in pixels between stacked toasts.
+   * Gap in pixels between stacked toasts. Without it, the gap is the one of
+   * the stylesheet, `--#{$prefix}toast-container-gutter`, which a theme sets.
    * @default 8
    */
   gutter?: number;
 };
-
-/**
- * Time a dismissed toast stays mounted so it can animate out, given to
- * react-hot-toast as `removeDelay`. It mirrors the exit animation of
- * `.d-toast-item` in `_d-toast-container.scss`; changing one without the other
- * either cuts the animation short or leaves a gap in the stack.
- */
-const TOAST_REMOVE_DELAY = 300;
 
 /** Every position, in the order the container renders its groups. */
 const TOAST_POSITIONS = [
@@ -89,16 +83,20 @@ export default function DToastContainer(
     reverseOrder = false,
     containerStyle,
     toastOptions,
-    gutter = 8,
+    gutter,
   }: DToastContainerProps,
 ) {
-  // The exit animation is ours, so the toast is removed when it ends and not
-  // after the second react-hot-toast waits by default. A `removeDelay` in
-  // `toastOptions` still wins, for a consumer that animates its own content.
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // `DToastItem` removes the toast as soon as its exit animation ends. The
+  // `removeDelay` is the fallback for a toast whose animation never runs, and
+  // it follows the duration the stylesheet gives the animation, so a theme that
+  // changes it does not cut the exit short. `toastOptions` still wins.
+  const exitDelay = useToastExitDelay(containerRef);
   const options = useMemo<DefaultToastOptions>(() => ({
-    removeDelay: TOAST_REMOVE_DELAY,
+    removeDelay: exitDelay,
     ...toastOptions,
-  }), [toastOptions]);
+  }), [exitDelay, toastOptions]);
 
   const { toasts, handlers } = useToaster(options);
   const pause = useToastPause(handlers.startPause, handlers.endPause);
@@ -115,13 +113,19 @@ export default function DToastContainer(
     return accumulator;
   }, {}), [toasts, position]);
 
+  // The gutter is written inline only when the consumer sets it: the custom
+  // property of the stylesheet, or the one `containerStyle` carries, is what
+  // gives the gap its default and makes it themeable.
   const style = useMemo(() => ({
     ...containerStyle,
-    [`--${PREFIX_BS}toast-container-gutter`]: `${gutter}px`,
+    ...(gutter !== undefined && {
+      [`--${PREFIX_BS}toast-container-gutter`]: `${gutter}px`,
+    }),
   }) as CSSProperties, [containerStyle, gutter]);
 
   return (
     <div
+      ref={containerRef}
       className={classNames('d-toast-container', containerClassName)}
       style={style}
     >

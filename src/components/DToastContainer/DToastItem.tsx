@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import classNames from 'classnames';
-import { resolveValue } from 'react-hot-toast/headless';
+import { resolveValue, toast as reactHotToast } from 'react-hot-toast/headless';
 
+import type { AnimationEvent } from 'react';
 import type { Toast } from 'react-hot-toast/headless';
 import type { ToastPause } from './useToastPause';
 
@@ -37,6 +38,16 @@ export default function DToastItem(
     release(focusOwner);
   }, [release, hoverOwner, focusOwner]);
 
+  // The toast leaves when its own exit animation ends, so it lasts what the
+  // stylesheet says — a theme is free to change
+  // `--bs-toast-item-animation-duration`. The `removeDelay` of react-hot-toast
+  // only catches the toast whose animation never runs or never ends.
+  const handleAnimationEnd = (event: AnimationEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget && !toast.visible) {
+      reactHotToast.remove(toast.id);
+    }
+  };
+
   return (
     <div
       className={classNames('d-toast-item', toast.className, {
@@ -48,6 +59,7 @@ export default function DToastItem(
       onMouseLeave={() => release(hoverOwner)}
       onFocus={() => hold(focusOwner)}
       onBlur={() => release(focusOwner)}
+      onAnimationEnd={handleAnimationEnd}
     >
       {resolveValue(toast.message, toast)}
     </div>
