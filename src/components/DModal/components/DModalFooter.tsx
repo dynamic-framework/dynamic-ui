@@ -1,30 +1,22 @@
-import { PropsWithChildren, useMemo } from 'react';
+import { PropsWithChildren } from 'react';
 import classNames from 'classnames';
 
 import type { BaseProps } from '../../interface';
 
-type Props = BaseProps & PropsWithChildren<{
-  actionPlacement?: 'start' | 'end' | 'fill' | 'center';
-}>;
+type Props = BaseProps & PropsWithChildren;
 
 export default function DModalFooter(
   {
     className,
     style,
-    actionPlacement,
     children,
   }: Props,
 ) {
-  const generateClasses = useMemo(() => ({
-    'modal-footer': true,
-    [`d-modal-action-${actionPlacement}`]: !!actionPlacement,
-  }), [actionPlacement]);
-
   return (
     <>
       <div className="d-modal-separator" />
       <div
-        className={classNames(generateClasses, className)}
+        className={classNames('modal-footer', className)}
         style={style}
       >
         {children}

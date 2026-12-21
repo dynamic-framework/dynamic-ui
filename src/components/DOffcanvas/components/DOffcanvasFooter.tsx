@@ -1,30 +1,22 @@
-import { PropsWithChildren, useMemo } from 'react';
+import { PropsWithChildren } from 'react';
 import classNames from 'classnames';
 
 import type { BaseProps } from '../../interface';
 
-type Props = BaseProps & PropsWithChildren<{
-  actionPlacement?: 'start' | 'end' | 'fill';
-}>;
+type Props = BaseProps & PropsWithChildren;
 
 export default function DOffcanvasFooter(
   {
-    actionPlacement,
     children,
     className,
     style,
   }: Props,
 ) {
-  const generateClasses = useMemo(() => ({
-    'd-offcanvas-footer': true,
-    [`d-offcanvas-action-${actionPlacement}`]: !!actionPlacement,
-  }), [actionPlacement]);
-
   return (
     <>
       <div className="d-offcanvas-separator" />
       <div
-        className={classNames(generateClasses, className)}
+        className={classNames('d-offcanvas-footer', className)}
         style={style}
       >
         {children}

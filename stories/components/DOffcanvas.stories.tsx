@@ -323,6 +323,15 @@ export const CloseIcon: Story = {
 };
 
 export const ActionsPlacementStart: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'The footer has no placement prop: the actions are arranged with the layout '
+          + 'utilities. `.d-offcanvas-footer` is a flex row, so the start is its default '
+          + 'alignment and `justify-content-start` states it explicitly.',
+      },
+    },
+  },
   decorators: [
     (Story) => (
       <div style={{ height: '400px' }} className="position-relative">
@@ -338,7 +347,7 @@ export const ActionsPlacementStart: Story = {
       <DOffcanvas.Body>
         <p>Offcanvas body</p>
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="start">
+      <DOffcanvas.Footer className="justify-content-start">
         <DButton
           text="cancel"
           color="secondary"
@@ -357,6 +366,14 @@ export const ActionsPlacementStart: Story = {
 };
 
 export const ActionsPlacementEnd: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'Aligned with `justify-content-end`; use `justify-content-center` to center the '
+          + 'actions, and `w-100` on each action to make them share the width.',
+      },
+    },
+  },
   decorators: [
     (Story) => (
       <div style={{ height: '400px' }} className="position-relative">
@@ -372,7 +389,7 @@ export const ActionsPlacementEnd: Story = {
       <DOffcanvas.Body>
         <p>Offcanvas body</p>
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="end">
+      <DOffcanvas.Footer className="justify-content-end">
         <DButton
           text="cancel"
           color="secondary"

@@ -180,9 +180,16 @@ function TransferOtpSheet({ name, payload }: PortalProps<TransferOtpPayloads['tr
           onClick={restartCountdown}
         />
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="fill">
-        <DButton text="Cancel" variant="outline" color="secondary" onClick={closePortal} />
+      <DOffcanvas.Footer>
         <DButton
+          className="w-100"
+          text="Cancel"
+          variant="outline"
+          color="secondary"
+          onClick={closePortal}
+        />
+        <DButton
+          className="w-100"
           text="Authorize"
           loading={isLoading}
           onClick={() => {
@@ -334,7 +341,12 @@ function FullscreenCardLockContent() {
 
         {locked && (
           <div className="mt-auto">
-            <DButton className="w-100" text="Done" variant="outline" onClick={() => setLocked(false)} />
+            <DButton
+              className="w-100"
+              text="Done"
+              variant="outline"
+              onClick={() => setLocked(false)}
+            />
           </div>
         )}
       </div>

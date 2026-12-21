@@ -31,17 +31,5 @@
     gap: var(--#{$prefix}offcanvas-footer-gap);
     padding: var(--#{$prefix}offcanvas-padding-y) var(--#{$prefix}offcanvas-padding-x);
   }
-
-  .d-offcanvas-action-fill > * {
-    flex: 1;
-  }
-
-  .d-offcanvas-action-start {
-    justify-content: flex-start;
-  }
-
-  .d-offcanvas-action-end {
-    justify-content: flex-end;
-  }
 }
 

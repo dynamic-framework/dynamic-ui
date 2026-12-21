@@ -65,7 +65,7 @@ describe('<DOffcanvas /> a11y', () => {
           <span id="myOffcanvasLabel">Test Header</span>
         </DOffcanvas.Header>
         <DOffcanvas.Body>Test Body</DOffcanvas.Body>
-        <DOffcanvas.Footer actionPlacement="start">Test Footer</DOffcanvas.Footer>
+        <DOffcanvas.Footer>Test Footer</DOffcanvas.Footer>
       </DOffcanvas>,
     );
 

@@ -245,15 +245,17 @@ describe('<DModal />', () => {
   });
 
   describe('<DModal.Footer />', () => {
-    it('should apply an action placement class', () => {
+    it('should place the actions with the layout utilities', () => {
+      // The footer has no placement prop: the arrangement comes from the
+      // utility classes, which reach the element through `className`.
       const { container } = render(
-        <DModal.Footer actionPlacement="end">
+        <DModal.Footer className="justify-content-center">
           Footer Content
         </DModal.Footer>,
       );
 
       const footer = container.querySelector('.modal-footer');
-      expect(footer).toHaveClass('d-modal-action-end');
+      expect(footer).toHaveClass('justify-content-center');
     });
   });
   describe('diálogo modal', () => {

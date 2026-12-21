@@ -134,8 +134,14 @@ function AccountActionsSheet({ name, payload }: PortalProps<AccountActionsPayloa
         <DButton text="Deposit check" className="w-100" variant="soft" />
         <DButton text="View statement" className="w-100" variant="soft" />
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="fill">
-        <DButton text="Close" variant="outline" color="secondary" onClick={closePortal} />
+      <DOffcanvas.Footer>
+        <DButton
+          className="w-100"
+          text="Close"
+          variant="outline"
+          color="secondary"
+          onClick={closePortal}
+        />
       </DOffcanvas.Footer>
     </DOffcanvas>
   );
@@ -248,8 +254,14 @@ function AccountActionsSheet({ name, payload }: PortalProps<AccountActionsPayloa
         <DButton text="Deposit check" className="w-100" variant="soft" />
         <DButton text="View statement" className="w-100" variant="soft" />
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="fill">
-        <DButton text="Close" variant="outline" color="secondary" onClick={closePortal} />
+      <DOffcanvas.Footer>
+        <DButton
+          className="w-100"
+          text="Close"
+          variant="outline"
+          color="secondary"
+          onClick={closePortal}
+        />
       </DOffcanvas.Footer>
     </DOffcanvas>
   );
@@ -369,9 +381,15 @@ function TransferReviewSheet({ name, payload }: PortalProps<TransferReviewPayloa
           </DListGroup.Item>
         </DListGroup>
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="fill">
-        <DButton text="Edit" color="secondary" variant="outline" onClick={closePortal} />
-        <DButton text="Confirm transfer" onClick={closePortal} />
+      <DOffcanvas.Footer>
+        <DButton
+          className="w-100"
+          text="Edit"
+          color="secondary"
+          variant="outline"
+          onClick={closePortal}
+        />
+        <DButton className="w-100" text="Confirm transfer" onClick={closePortal} />
       </DOffcanvas.Footer>
     </DOffcanvas>
   );
@@ -475,9 +493,15 @@ function TransferReviewSheet({ name, payload }: PortalProps<TransferReviewPayloa
           </DListGroup.Item>
         </DListGroup>
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="fill">
-        <DButton text="Edit" color="secondary" variant="outline" onClick={closePortal} />
-        <DButton text="Confirm transfer" onClick={closePortal} />
+      <DOffcanvas.Footer>
+        <DButton
+          className="w-100"
+          text="Edit"
+          color="secondary"
+          variant="outline"
+          onClick={closePortal}
+        />
+        <DButton className="w-100" text="Confirm transfer" onClick={closePortal} />
       </DOffcanvas.Footer>
     </DOffcanvas>
   );
@@ -581,8 +605,8 @@ function CardControlsSheet({ name, payload }: PortalProps<CardControlsPayloads['
         />
         <DButton text="Replace card" variant="outline" color="danger" className="w-100 mt-2" />
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="fill">
-        <DButton text="Done" onClick={closePortal} />
+      <DOffcanvas.Footer>
+        <DButton className="w-100" text="Done" onClick={closePortal} />
       </DOffcanvas.Footer>
     </DOffcanvas>
   );
@@ -667,8 +691,8 @@ function CardControlsSheet({ name, payload }: PortalProps<CardControlsPayloads['
         <DInputSwitch id="online-payments-switch" label="Online payments" checked={onlinePayments} onChange={setOnlinePayments} />
         <DButton text="Replace card" variant="outline" color="danger" className="w-100 mt-2" />
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="fill">
-        <DButton text="Done" onClick={closePortal} />
+      <DOffcanvas.Footer>
+        <DButton className="w-100" text="Done" onClick={closePortal} />
       </DOffcanvas.Footer>
     </DOffcanvas>
   );

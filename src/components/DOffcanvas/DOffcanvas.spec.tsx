@@ -324,15 +324,17 @@ describe('<DOffcanvas />', () => {
   });
 
   describe('<DOffcanvas.Footer />', () => {
-    it('should apply an action placement class', () => {
+    it('should place the actions with the layout utilities', () => {
+      // The footer has no placement prop: the arrangement comes from the
+      // utility classes, which reach the element through `className`.
       const { container } = render(
-        <DOffcanvas.Footer actionPlacement="start">
+        <DOffcanvas.Footer className="justify-content-end">
           Footer Content
         </DOffcanvas.Footer>,
       );
 
       const footer = container.querySelector('.d-offcanvas-footer');
-      expect(footer).toHaveClass('d-offcanvas-action-start');
+      expect(footer).toHaveClass('justify-content-end');
     });
   });
   describe('diálogo modal', () => {

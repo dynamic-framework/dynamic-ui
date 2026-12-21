@@ -317,6 +317,17 @@ export const CloseIcon: Story = {
 };
 
 export const ActionsPlacementStart: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'The footer has no placement prop: the actions are arranged with the layout '
+          + 'utilities. `.modal-footer` is a flex row aligned to the end, so '
+          + '`justify-content-start` moves the actions to the other side; '
+          + '`justify-content-center` centers them, and `w-100` on each action makes them '
+          + 'share the width.',
+      },
+    },
+  },
   decorators: [
     (Story) => (
       <div style={{ height: '400px' }} className="position-relative">
@@ -332,7 +343,7 @@ export const ActionsPlacementStart: Story = {
       <DModal.Body>
         <p className="m-0">Modal body</p>
       </DModal.Body>
-      <DModal.Footer actionPlacement="start">
+      <DModal.Footer className="justify-content-start">
         <DButton
           text="cancel"
           color="secondary"
@@ -354,6 +365,14 @@ export const ActionsPlacementStart: Story = {
 };
 
 export const ActionsPlacementEnd: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'The end is the default alignment of `.modal-footer`; `justify-content-end` states it '
+          + 'explicitly.',
+      },
+    },
+  },
   decorators: [
     (Story) => (
       <div style={{ height: '400px' }} className="position-relative">
@@ -369,7 +388,7 @@ export const ActionsPlacementEnd: Story = {
       <DModal.Body>
         <p className="m-0">Modal body</p>
       </DModal.Body>
-      <DModal.Footer actionPlacement="end">
+      <DModal.Footer className="justify-content-end">
         <DButton
           text="cancel"
           color="secondary"

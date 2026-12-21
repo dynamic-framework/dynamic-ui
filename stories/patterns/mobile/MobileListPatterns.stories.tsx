@@ -227,8 +227,8 @@ function ScheduleDetailSheet({ name, payload }: PortalProps<SchedulePayloads['sc
           <span className="text-muted">{'☆'.repeat(Math.max(0, 5 - payload.rating))}</span>
         </div>
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="fill">
-        <DButton text="Add to my schedule" onClick={closePortal} />
+      <DOffcanvas.Footer>
+        <DButton className="w-100" text="Add to my schedule" onClick={closePortal} />
       </DOffcanvas.Footer>
     </DOffcanvas>
   );
@@ -255,8 +255,8 @@ function QuickServiceSheet({ name, payload }: PortalProps<QuickServicePayloads['
           <p className="mb-0">{payload.subtitle}</p>
         </div>
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="fill">
-        <DButton text="Done" onClick={closePortal} />
+      <DOffcanvas.Footer>
+        <DButton className="w-100" text="Done" onClick={closePortal} />
       </DOffcanvas.Footer>
     </DOffcanvas>
   );
@@ -345,8 +345,8 @@ function QuickServiceSheet({ name, payload }: PortalProps<QuickServicePayloads['
           <p className="mb-0">{payload.subtitle}</p>
         </div>
       </DOffcanvas.Body>
-      <DOffcanvas.Footer actionPlacement="fill">
-        <DButton text="Done" onClick={closePortal} />
+      <DOffcanvas.Footer>
+        <DButton className="w-100" text="Done" onClick={closePortal} />
       </DOffcanvas.Footer>
     </DOffcanvas>
   );

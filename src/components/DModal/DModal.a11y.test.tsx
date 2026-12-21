@@ -65,7 +65,7 @@ describe('<DModal /> a11y', () => {
           <span id="myModalLabel">Test Header</span>
         </DModal.Header>
         <DModal.Body>Test Body</DModal.Body>
-        <DModal.Footer actionPlacement="end">Test Footer</DModal.Footer>
+        <DModal.Footer className="justify-content-end">Test Footer</DModal.Footer>
       </DModal>,
     );
 
