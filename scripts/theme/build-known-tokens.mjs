@@ -37,14 +37,18 @@ const OUT = new URL('./known-tokens.json', import.meta.url);
 // (`.react-datepicker__header--time--only:hover`) no entra como token.
 const DECLARATION = /[{;]\s*(--[\w-]+)\s*:/g;
 
+// Comentario, cadena entre comillas y `url()` sin comillas: tramos donde un
+// `--algo:` es texto, no una declaración. Misma lista que la de
+// scripts/check-css-vars.mjs, que recorre el mismo CSS buscando nombres mal
+// formados; si una se amplía, la otra también.
+const NON_CODE = /\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|\burl\(\s*[^)"'\s][^)]*\)/gi;
+
 /** Los nombres de custom property que declara un CSS, ordenados y sin repetir. */
 function declared(css) {
-  // Los comentarios se blanquean antes de buscar: la cabecera de licencia y
-  // los comentarios de sección son texto, no declaraciones.
-  const code = css.replace(
-    /\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|\burl\(\s*[^)"'\s][^)]*\)/gi,
-    ' ',
-  );
+  // Los tramos que no son código se blanquean antes de buscar: la cabecera de
+  // licencia, los comentarios de sección, un `content: "…"` y el interior de
+  // una `url()` no declaran nada.
+  const code = css.replace(NON_CODE, ' ');
   return [...new Set([...code.matchAll(DECLARATION)].map(([, name]) => name))].sort();
 }
 
