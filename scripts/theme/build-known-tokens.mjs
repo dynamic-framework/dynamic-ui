@@ -41,7 +41,10 @@ const DECLARATION = /[{;]\s*(--[\w-]+)\s*:/g;
 function declared(css) {
   // Los comentarios se blanquean antes de buscar: la cabecera de licencia y
   // los comentarios de sección son texto, no declaraciones.
-  const code = css.replace(/\/\*[\s\S]*?\*\//g, ' ');
+  const code = css.replace(
+    /\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|\burl\(\s*[^)"'\s][^)]*\)/gi,
+    ' ',
+  );
   return [...new Set([...code.matchAll(DECLARATION)].map(([, name]) => name))].sort();
 }
 
