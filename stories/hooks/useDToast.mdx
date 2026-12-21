@@ -15,16 +15,17 @@ import DAlert from "../../src/components/DAlert/DAlert";
 ![Shield Badge](https://img.shields.io/badge/Abstraction%20Component-4848b7)
 
 The toast pattern combines two pieces: a **`DToastContainer`** component (the render target) and the **`useDToast`** hook (the dispatcher).
-Both are thin abstractions over [react-hot-toast](https://react-hot-toast.com/docs) that integrate with the Dynamic UI icon context and component system.
+Both are part of Dynamic UI: the store, the stacking and the animations are the library's own, and they live in the static stylesheet, so the toasts work under a Content Security Policy without `'unsafe-inline'`.
 
 <br />
 
 <Unstyled>
   <DAlert color="warning">
     <span>
-      Because react-hot-toast uses a global store, a toast dispatched in one
-      container may appear in all active containers. For predictable behavior,
-      keep a single <code>DToastContainer</code> per page.
+      The toasts live in a global store, so a toast dispatched anywhere reaches
+      every mounted container, and the last container that renders is the one
+      whose <code>toastOptions</code> apply. For predictable behavior, keep a
+      single <code>DToastContainer</code> per page.
     </span>
   </DAlert>
 </Unstyled>
@@ -65,10 +66,10 @@ export function App() {
 ## `useDToast`
 
 Call `useDToast` inside any component that is a descendant of `DContextProvider`.
-It returns a single `toast` function.
+It returns the `toast` dispatcher and the two functions that close a toast.
 
 <Source
-  code={`const { toast } = useDToast();`}
+  code={`const { toast, dismiss, remove } = useDToast();`}
   language="tsx"
   dark
 />
@@ -77,10 +78,35 @@ It returns a single `toast` function.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `data` | `ToastData \| ((t: Toast) => Renderable)` | ✅ | Toast content. Pass a `ToastData` object to use the default `DToast` layout, or a render function for fully custom content. |
-| `toastProps` | `DToastOptions` | — | Per-toast overrides forwarded to react-hot-toast. |
+| `data` | `ToastData \| ((t: DToastRenderProps) => ReactNode)` | ✅ | Toast content. Pass a `ToastData` object to use the default `DToast` layout, or a render function for fully custom content. |
+| `toastProps` | `DToastOptions` | — | Per-toast overrides. |
 
-**Returns** `string` — the toast ID, which can be passed to react-hot-toast's `toast.dismiss(id)` to programmatically close the toast.
+**Returns** `string` — the toast ID, which can be passed to `dismiss(id)` to programmatically close the toast.
+
+### Return value — `dismiss` and `remove`
+
+| Function | Signature | Description |
+|----------|-----------|-------------|
+| `dismiss` | `(id?: string) => void` | Starts the exit animation of the toast and unmounts it when it ends. Without `id`, every live toast is dismissed. |
+| `remove` | `(id?: string) => void` | Unmounts the toast right away, with no exit animation. Without `id`, every live toast is removed. |
+
+Outside a component — in a service, an interceptor or a custom toast — the same
+functions are exported as `dToast`, together with `dToast.custom(render, options)`.
+
+## `DToastOptions`
+
+Per-toast overrides, the second argument of `toast`.
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `id` | `string` | — | Stable id; dispatching the same id again updates the toast in place instead of stacking a new one. |
+| `duration` | `number` | `4000` | Auto-dismiss delay in milliseconds. Pass `Infinity` to keep the toast until it is dismissed. |
+| `position` | `DToastPosition` | container `position` | Corner this toast is anchored to. |
+| `className` | `string` | — | Additional CSS class applied to the wrapper of this toast. |
+| `style` | `CSSProperties` | — | Inline styles applied to the wrapper of this toast. |
+
+The auto-dismiss delay is held while the pointer is over a toast, or while the
+focus is inside one, and continues with the time it had left when it leaves.
 
 ## `ToastData`
 
@@ -103,12 +129,12 @@ Props accepted by `DToastContainer`.
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `position` | `ToastPosition` | `'bottom-center'` | Default position for toasts that do not specify their own `position`. |
+| `position` | `DToastPosition` | `'bottom-center'` | Default position for toasts that do not specify their own `position`. `'top-left'`, `'top-center'`, `'top-right'`, `'bottom-left'`, `'bottom-center'` or `'bottom-right'`. |
 | `reverseOrder` | `boolean` | `false` | When `true`, new toasts appear at the bottom of the stack instead of the top. |
 | `gutter` | `number` | `8` | Gap in pixels between stacked toasts. |
 | `containerClassName` | `string` | — | Additional CSS class applied to the portal container `<div>`. |
 | `containerStyle` | `CSSProperties` | — | Inline styles applied to the portal container `<div>`. |
-| `toastOptions` | `DefaultToastOptions` | — | Default options merged into every toast rendered inside this container. |
+| `toastOptions` | `DToastDefaultOptions` | — | Default options merged into every toast rendered inside this container: the same fields of `DToastOptions` without `id`. A toast that sets the same option wins over the default. |
 
 ---
 
@@ -293,7 +319,8 @@ export function App() {
 ### Custom render function
 
 Pass a render function as the first argument to `toast` for fully custom content.
-The function receives the react-hot-toast `Toast` object, which includes `id` and `visible`.
+The function receives the state of its own toast (`DToastRenderProps`): `id`, `visible`, `position`, `duration` and `createdAt`.
+`visible` turns `false` while the toast animates out, right before the container unmounts it.
 
 <Unstyled>
   <div
@@ -308,12 +335,10 @@ The function receives the react-hot-toast `Toast` object, which includes `id` an
 
 <Source
   code={`
-import { DButton } from '@dynamic-framework/ui-react';
-import { toast as reactToast, Toast } from 'react-hot-toast';
+import { DButton, dToast } from '@dynamic-framework/ui-react';
+import type { DToastRenderProps } from '@dynamic-framework/ui-react';
 
-export function CustomToastExample({ id, visible }: Toast) {
-  if (!visible) return null;
-
+export function CustomToastExample({ id }: DToastRenderProps) {
   return (
     <div className="bg-secondary-subtle rounded-2 p-4 text-center">
       <p className="fw-bold mt-0">Toast!</p>
@@ -322,7 +347,7 @@ export function CustomToastExample({ id, visible }: Toast) {
         variant="outline"
         color="secondary"
         text="Close toast"
-        onClick={() => reactToast.dismiss(id)}
+        onClick={() => dToast.dismiss(id)}
       />
     </div>
   );

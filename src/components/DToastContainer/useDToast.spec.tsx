@@ -1,46 +1,31 @@
 import { act, render, renderHook } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { toast as reactHotToast, Toast } from 'react-hot-toast';
 import { DContextProvider } from '../../contexts';
+import dToast from './dToast';
 import useDToast from './useDToast';
 
-// Type for the toast render function
-type ToastRenderFunction = (toast: Pick<Toast, 'id' | 'visible'>) => React.ReactElement | null;
+import type { DToastRenderProps } from './types';
 
 // Type for the hook return value
 type UseDToastHook = () => ReturnType<typeof useDToast>;
 
-// Mock toast object for testing
-const createMockToast = (overrides: Partial<Pick<Toast, 'id' | 'visible'>> = {}): Pick<Toast, 'id' | 'visible'> => ({
+// Toast state the container hands to the render function
+const createMockToast = (overrides: Partial<DToastRenderProps> = {}): DToastRenderProps => ({
   id: 'test-id',
   visible: true,
+  position: 'bottom-center',
+  duration: 4000,
+  createdAt: 0,
   ...overrides,
 });
 
-// Mock react-hot-toast
-jest.mock('react-hot-toast', () => {
-  /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
-  const actualModule = jest.requireActual('react-hot-toast');
-  const mockCustom = jest.fn();
-  const mockDismiss = jest.fn();
+// The store is replaced by spies: this suite covers what useDToast renders and
+// dispatches, not the lifecycle of the toast, which toastStore.spec.ts covers.
+const mockCustom = jest.spyOn(dToast, 'custom').mockReturnValue('test-id');
+const mockDismiss = jest.spyOn(dToast, 'dismiss').mockReturnValue(undefined);
 
-  return {
-    ...actualModule,
-    toast: {
-      /* eslint-disable @typescript-eslint/no-unsafe-member-access */
-      ...actualModule.toast,
-      /* eslint-enable */
-      custom: mockCustom,
-      dismiss: mockDismiss,
-    },
-  };
-  /* eslint-enable */
-});
-
-// Get references to the mocked functions after the module is mocked
-const mockCustom = (reactHotToast.custom as jest.MockedFunction<typeof reactHotToast.custom>);
-// eslint-disable-next-line @typescript-eslint/unbound-method
-const mockDismiss = (reactHotToast.dismiss as jest.MockedFunction<typeof reactHotToast.dismiss>);
+/** Render function of the last dispatched toast. */
+const lastRenderFunction = () => mockCustom.mock.calls[0][0];
 
 const renderWithContext = (hook: UseDToastHook) => renderHook(hook, {
   wrapper: ({ children }) => (
@@ -52,7 +37,6 @@ const renderWithContext = (hook: UseDToastHook) => renderHook(hook, {
 
 describe('useDToast', () => {
   beforeEach(() => {
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     jest.clearAllMocks();
   });
 
@@ -63,7 +47,14 @@ describe('useDToast', () => {
     expect(typeof result.current.toast).toBe('function');
   });
 
-  it('should call reactHotToast.custom with function data', () => {
+  it('should return the dismiss and remove functions of the store', () => {
+    const { result } = renderWithContext(() => useDToast());
+
+    expect(result.current.dismiss).toBe(dToast.dismiss);
+    expect(result.current.remove).toBe(dToast.remove);
+  });
+
+  it('should call dToast.custom with function data', () => {
     const { result } = renderWithContext(() => useDToast());
     const mockFunction = jest.fn();
     const mockProps = { duration: 5000 };
@@ -89,8 +80,7 @@ describe('useDToast', () => {
     expect(mockCustom).toHaveBeenCalledWith(expect.any(Function), undefined);
 
     // Test the render function
-    const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
-    const toastElement = renderFunction(createMockToast({ visible: true }));
+    const toastElement = lastRenderFunction()(createMockToast());
 
     expect(toastElement).toBeTruthy();
   });
@@ -128,7 +118,7 @@ describe('useDToast', () => {
     expect(mockCustom).toHaveBeenCalledWith(expect.any(Function), toastProps);
   });
 
-  it('should return null when toast is not visible', () => {
+  it('should keep rendering the toast while it animates out', () => {
     const { result } = renderWithContext(() => useDToast());
 
     act(() => {
@@ -137,10 +127,15 @@ describe('useDToast', () => {
       });
     });
 
-    const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
-    const toastElement = renderFunction(createMockToast({ visible: false }));
+    // The container unmounts the toast when the exit animation ends; the
+    // render function keeps the content on screen while it plays.
+    const { container } = render(
+      <DContextProvider>
+        {lastRenderFunction()(createMockToast({ visible: false }))}
+      </DContextProvider>,
+    );
 
-    expect(toastElement).toBeNull();
+    expect(container.querySelector('.toast-title')).toHaveTextContent('Test Title');
   });
 
   it('should use custom close icon', () => {
@@ -153,10 +148,9 @@ describe('useDToast', () => {
       });
     });
 
-    const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
     const { container } = render(
       <DContextProvider>
-        {renderFunction(createMockToast({ visible: true }))}
+        {lastRenderFunction()(createMockToast())}
       </DContextProvider>,
     );
 
@@ -174,10 +168,9 @@ describe('useDToast', () => {
       });
     });
 
-    const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
     const { container } = render(
       <DContextProvider>
-        {renderFunction(createMockToast({ visible: true }))}
+        {lastRenderFunction()(createMockToast())}
       </DContextProvider>,
     );
 
@@ -200,10 +193,9 @@ describe('useDToast', () => {
       });
     });
 
-    const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
     const { container } = render(
       <DContextProvider>
-        {renderFunction(createMockToast({ visible: true }))}
+        {lastRenderFunction()(createMockToast())}
       </DContextProvider>,
     );
 
@@ -228,10 +220,9 @@ describe('useDToast', () => {
       });
     });
 
-    const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
     const { container } = render(
       <DContextProvider>
-        {renderFunction(createMockToast({ visible: true }))}
+        {lastRenderFunction()(createMockToast())}
       </DContextProvider>,
     );
 
@@ -251,10 +242,9 @@ describe('useDToast', () => {
       });
     });
 
-    const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
     const { container } = render(
       <DContextProvider>
-        {renderFunction(createMockToast({ visible: true }))}
+        {lastRenderFunction()(createMockToast())}
       </DContextProvider>,
     );
 
@@ -270,10 +260,9 @@ describe('useDToast', () => {
       });
     });
 
-    const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
     const { container } = render(
       <DContextProvider>
-        {renderFunction(createMockToast({ visible: true }))}
+        {lastRenderFunction()(createMockToast())}
       </DContextProvider>,
     );
 
@@ -290,10 +279,9 @@ describe('useDToast', () => {
       });
     });
 
-    const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
     const { container } = render(
       <DContextProvider>
-        {renderFunction(createMockToast({ visible: true }))}
+        {lastRenderFunction()(createMockToast())}
       </DContextProvider>,
     );
 
@@ -310,10 +298,9 @@ describe('useDToast', () => {
       act(() => {
         result.current.toast({ title: 'Transferencia enviada', description, ...data });
       });
-      const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
       const { container, getByRole } = render(
         <DContextProvider>
-          {renderFunction(createMockToast({ visible: true }))}
+          {lastRenderFunction()(createMockToast())}
         </DContextProvider>,
       );
       return { toast: container.querySelector('.toast'), getByRole };

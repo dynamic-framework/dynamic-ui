@@ -1,10 +1,10 @@
-import { toast as reactToast, Toast } from 'react-hot-toast';
-
-import { DContextProvider } from '../../src';
+import { DContextProvider, dToast } from '../../src';
 import DButton from '../../src/components/DButton';
 import DToastContainer from '../../src/components/DToastContainer';
 import useDToast from '../../src/components/DToastContainer/useDToast';
 import { CONTEXT_PROVIDER_CONFIG_MATERIAL } from '../config/constants';
+
+import type { DToastRenderProps } from '../../src';
 
 export function ExampleSimpleToastUsage() {
   const { toast } = useDToast();
@@ -114,10 +114,7 @@ export function ExampleFullToastRoot({ type = 'base' }: { type: string }) {
   );
 }
 
-export function CustomToastExample({ id, visible }: Toast) {
-  if (!visible) {
-    return null;
-  }
+export function CustomToastExample({ id }: DToastRenderProps) {
   return (
     <div className="bg-secondary-subtle rounded-2 p-4 text-center">
       <p className="fw-bold mt-0">Toast!</p>
@@ -126,7 +123,7 @@ export function CustomToastExample({ id, visible }: Toast) {
         variant="outline"
         color="secondary"
         text="Close toast"
-        onClick={() => reactToast.dismiss(id)}
+        onClick={() => dToast.dismiss(id)}
       />
     </div>
   );

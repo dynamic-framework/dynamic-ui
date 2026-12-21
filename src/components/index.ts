@@ -85,8 +85,17 @@ export { default as DToast } from './DToast';
 export {
   default as DToastContainer,
   useDToast,
+  dToast,
 } from './DToastContainer';
-export type { DToastContainerProps, DToastOptions, ToastData } from './DToastContainer';
+export type {
+  DToastContainerProps,
+  DToastDefaultOptions,
+  DToastOptions,
+  DToastPosition,
+  DToastRenderProps,
+  DToastRenderer,
+  ToastData,
+} from './DToastContainer';
 
 export { default as DInputPhone } from './DInputPhone';
 export { default as DCreditCard } from './DCreditCard';

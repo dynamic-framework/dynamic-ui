@@ -1,19 +1,14 @@
 import {
   useCallback,
 } from 'react';
-import {
-  toast as reactHotToast,
-  Renderable,
-  Toast,
-  ToastPosition,
-  ValueFunction,
-} from 'react-hot-toast';
 import classNames from 'classnames';
 import DToast from '../DToast/DToast';
 import DIcon from '../DIcon';
 import { useDContext } from '../../contexts';
+import dToast from './dToast';
 
 import { ComponentStateColor, LiveRegionRole } from '../interface';
+import type { DToastOptions, DToastRenderer } from './types';
 
 /**
  * Data used to render the default DToast component via `useDToast`.
@@ -43,16 +38,6 @@ export type ToastData = {
   closeAriaLabel?: string;
 };
 
-/** Options forwarded to react-hot-toast for a single toast instance. */
-export interface DToastOptions {
-  /** Stable id; reusing it updates the existing toast in place. */
-  id?: string;
-  /** Auto-dismiss delay in milliseconds. */
-  duration?: number;
-  /** Overrides the container default position for this individual toast. */
-  position?: ToastPosition;
-}
-
 /**
  * Hook that provides a `toast` function to dispatch DToast notifications.
  *
@@ -60,7 +45,8 @@ export interface DToastOptions {
  * - The calling component must be inside `DContextProvider` (provides icon context).
  * - `DToastContainer` must be present somewhere in the component tree as a render target.
  *
- * @returns {{ toast }} Object containing a `toast` dispatcher function.
+ * @returns {{ toast, dismiss, remove }} The toast dispatcher and the functions
+ * that close a toast programmatically.
  * @requires DContextProvider
  * @requires DToastContainer
  * @example
@@ -78,16 +64,16 @@ export default function useDToast() {
    * Dispatches a toast notification rendered as a `DToast` component.
    * When `data` is a `ToastData` object, the default DToast layout is used.
    * When `data` is a render function, full custom content is rendered instead.
-   * Returns the toast ID, which can be passed to `reactHotToast.dismiss(id)`.
+   * Returns the toast ID, which can be passed to `dismiss(id)`.
    * @param data - Toast content as `ToastData` or a render function for custom layouts.
-   * @param toastProps - Optional per-toast overrides: id, duration, position.
+   * @param toastProps - Optional per-toast overrides: id, duration, position, className, style.
    */
   const toast = useCallback((
-    data: ToastData | ValueFunction<Renderable, Toast>,
+    data: ToastData | DToastRenderer,
     toastProps?: DToastOptions,
   ) => {
     if (typeof data === 'function') {
-      return reactHotToast.custom(data, toastProps);
+      return dToast.custom(data, toastProps);
     }
 
     const {
@@ -101,10 +87,7 @@ export default function useDToast() {
       closeAriaLabel = 'Close',
     } = data;
 
-    return reactHotToast.custom(({ id, visible }) => {
-      if (!visible) {
-        return null;
-      }
+    return dToast.custom(({ id }) => {
       if (!description) {
         return (
           <DToast
@@ -124,7 +107,7 @@ export default function useDToast() {
                 type="button"
                 className="d-close"
                 aria-label={closeAriaLabel}
-                onClick={() => reactHotToast.dismiss(id)}
+                onClick={() => dToast.dismiss(id)}
               >
                 <DIcon icon={closeIcon || xLg} />
               </button>
@@ -153,7 +136,7 @@ export default function useDToast() {
               type="button"
               className="d-close"
               aria-label={closeAriaLabel}
-              onClick={() => reactHotToast.dismiss(id)}
+              onClick={() => dToast.dismiss(id)}
             >
               <DIcon icon={closeIcon || xLg} />
             </button>
@@ -170,5 +153,9 @@ export default function useDToast() {
 
   return {
     toast,
+    /** Closes a toast, or every toast when called without an id. */
+    dismiss: dToast.dismiss,
+    /** Removes a toast with no exit animation, or every toast without an id. */
+    remove: dToast.remove,
   };
 }

@@ -3,3 +3,14 @@ $toast-header-color: var(--#{$prefix}body-color) !default;
 $toast-header-background-color: var(--#{$prefix}white) !default;
 $toast-border-color: var(--#{$prefix}border-color) !default;
 $toast-box-shadow: var(--#{$prefix}box-shadow-sm) !default;
+
+// Toast container
+
+// scss-docs-start toast-container-variables
+$toast-container-offset: var(--#{$prefix}ref-spacer-4) !default;
+$toast-container-gutter: .5rem !default;
+$toast-container-z-index: $zindex-toast !default;
+$toast-item-animation-duration: 300ms !default;
+$toast-item-animation-distance: .75rem !default;
+$toast-item-animation-timing-function: ease-out !default;
+// scss-docs-end toast-container-variables
