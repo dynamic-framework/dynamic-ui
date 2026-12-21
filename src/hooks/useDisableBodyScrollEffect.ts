@@ -97,6 +97,17 @@ function scheduleUnlock(retries = 0) {
   }, UNLOCK_RETRY_MS);
 }
 
+/**
+ * Holds the body scroll while an overlay is open, with the padding that makes
+ * up for the scrollbar so the page behind does not shift.
+ *
+ * Holders are counted across every caller: the scroll comes back when the last
+ * one lets go, and not before, so overlays stacked on top of each other do not
+ * cut each other short. The release waits for the portal elements to leave the
+ * document, so it does not land mid exit animation.
+ *
+ * @param disable - Whether this caller needs the scroll held.
+ */
 export default function useDisableBodyScrollEffect(disable: boolean) {
   useEffect(() => {
     if (!disable) {

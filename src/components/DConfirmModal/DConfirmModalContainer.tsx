@@ -8,6 +8,7 @@ import {
 } from './confirmModalStore';
 import DConfirmModalUI from './DConfirmModalUI';
 import useDisableBodyScrollEffect from '../../hooks/useDisableBodyScrollEffect';
+import getKeyboardFocusableElements from '../../utils/getKeyboardFocusableElements';
 
 type Props = {
   /** ID of the DOM element (portal node) to render the confirm modal into. */
@@ -43,26 +44,77 @@ export default function DConfirmModalContainer({ nodeId, lockScroll = true }: Pr
 
   useDisableBodyScrollEffect(lockScroll && entries.length > 0);
 
-  // Capture Escape keydown to close the top confirm modal without affecting
-  // the underlying portal stack (which also handles Escape).
+  // Capture Escape and Tab for the top confirm modal without affecting the
+  // portal stack underneath, which handles both for its own panels. The
+  // confirm modal does not go through that stack, so nothing below keeps the
+  // focus inside it: its Tab loop targets `#${portalName} > div > div:last-child`,
+  // which is the top of the stack and never the confirm modal.
   useEffect((): (() => void) => {
     if (entries.length === 0) {
       return () => {};
     }
 
-    const handleEscapeCapture = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        // Close the top (last) confirm modal
-        entries[entries.length - 1].onCloseAction();
-        // Prevent the event from reaching other handlers (e.g., DPortalContextProvider)
-        event.stopPropagation();
+    const closeTop = (event: KeyboardEvent) => {
+      entries[entries.length - 1].onCloseAction();
+      // Prevent the event from reaching other handlers (e.g., DPortalContextProvider)
+      event.stopPropagation();
+      event.preventDefault();
+    };
+
+    const keepFocusInside = (event: KeyboardEvent) => {
+      const dialog = document.getElementById(entries[entries.length - 1].id);
+      if (!dialog) {
+        return;
+      }
+
+      const focusableElements = getKeyboardFocusableElements(dialog);
+      const active = document.activeElement;
+      const takeOver = (target?: HTMLElement) => {
         event.preventDefault();
+        event.stopPropagation();
+        target?.focus();
+      };
+
+      // Nothing to land on: the focus stays on the dialog itself rather than
+      // walking out to the page behind.
+      if (focusableElements.length === 0) {
+        takeOver();
+        return;
+      }
+
+      const first = focusableElements[0];
+      const last = focusableElements[focusableElements.length - 1];
+
+      // Out of the dialog already — a stacked panel below, or `<body>` after
+      // the last element handed the focus on.
+      if (!dialog.contains(active)) {
+        takeOver(first);
+        return;
+      }
+      if (event.shiftKey && active === first) {
+        takeOver(last);
+        return;
+      }
+      if (!event.shiftKey && active === last) {
+        takeOver(first);
+      }
+      // Anywhere else inside, including the dialog container itself, is left
+      // to the browser and to the Shift+Tab handling in `DModal`.
+    };
+
+    const handleKeyCapture = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeTop(event);
+        return;
+      }
+      if (event.key === 'Tab') {
+        keepFocusInside(event);
       }
     };
 
-    document.addEventListener('keydown', handleEscapeCapture, true);
+    document.addEventListener('keydown', handleKeyCapture, true);
     return () => {
-      document.removeEventListener('keydown', handleEscapeCapture, true);
+      document.removeEventListener('keydown', handleKeyCapture, true);
     };
   }, [entries]);
 
@@ -80,8 +132,12 @@ export default function DConfirmModalContainer({ nodeId, lockScroll = true }: Pr
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           // `pointerEvents` is not animated, it lands as soon as the exit
-          // starts: the dialog stays mounted for the animation, and nothing in
-          // it takes a click any more.
+          // starts, and it takes the backdrop out of reach while the dialog
+          // animates. It does not reach `.modal-content`, which Bootstrap
+          // keeps at `auto` to counteract the `.modal-dialog`: the content of
+          // a dialog on its way out still takes clicks and its input is still
+          // editable. What that could trigger is guarded in `useConfirmModal`,
+          // and the typed value is dropped when the dialog remounts.
           exit={{
             opacity: 0,
             pointerEvents: 'none',

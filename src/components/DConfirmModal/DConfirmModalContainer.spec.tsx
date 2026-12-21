@@ -1,6 +1,7 @@
 /// <reference types="@testing-library/jest-dom" />
 
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import DConfirmModalContainer from './DConfirmModalContainer';
 import {
   ConfirmModalStoreContext,
@@ -38,6 +39,8 @@ const renderContainer = (store: ConfirmModalStore, lockScroll?: boolean) => {
 
   return render(
     <ConfirmModalStoreContext.Provider value={store}>
+      {/* Stands in for the page behind, which the focus must not reach. */}
+      <button type="button">Delete item</button>
       <DConfirmModalContainer nodeId={NODE_ID} lockScroll={lockScroll} />
     </ConfirmModalStoreContext.Provider>,
   );
@@ -100,5 +103,52 @@ describe('<DConfirmModalContainer />', () => {
     });
 
     expect(document.body.style.overflow).not.toBe('hidden');
+  });
+  // The confirm modal does not go through the portal stack, so the Tab loop in
+  // `DPortalContext` never covered it and the focus walked out to the page.
+  describe('the focus stays inside while it is open', () => {
+    const openOne = (store: ConfirmModalStore) => {
+      renderContainer(store);
+      act(() => {
+        store.push(buildEntry());
+      });
+      return {
+        close: screen.getByRole('button', { name: 'Close' }),
+        confirm: screen.getByRole('button', { name: 'Confirm' }),
+      };
+    };
+
+    it('should send Tab from the last element back to the first', async () => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      const { close, confirm } = openOne(store);
+
+      confirm.focus();
+      await user.tab();
+
+      expect(close).toHaveFocus();
+    });
+
+    it('should send Shift+Tab from the first element back to the last', async () => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      const { close, confirm } = openOne(store);
+
+      close.focus();
+      await user.tab({ shift: true });
+
+      expect(confirm).toHaveFocus();
+    });
+
+    it('should bring the focus back when it is already outside', async () => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      const { close } = openOne(store);
+
+      screen.getByRole('button', { name: 'Delete item' }).focus();
+      await user.tab();
+
+      expect(close).toHaveFocus();
+    });
   });
 });

@@ -29,6 +29,13 @@ This section provides guidance specifically for using `DModal` in **inline** sce
   </DAlert>
 </Unstyled>
 
+## Transition
+
+The dialog animates in and out with a 0.15 s delay, which lets whatever sits on
+top of it leave first. A `transition` of your own replaces the defaults, and a
+`delay` in it replaces that one too — pass `delay: 0` for a modal that has to
+come and go at once.
+
 ## CSS Variables
 
 <Markdown>
