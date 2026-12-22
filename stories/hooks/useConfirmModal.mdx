@@ -91,6 +91,13 @@ export function App() {
   dark
 />
 
+While a confirmation modal is open the body scroll is locked, the same way the
+portal stack does it for `DModal`. Pass `lockScroll={false}` to the container to
+opt out of it.
+
+Under `prefers-reduced-motion: reduce` the modal opens and closes at once,
+with no animation to wait for and no setup on your side.
+
 ---
 
 ## Basic example `ExampleOfUse.tsx`
