@@ -393,7 +393,10 @@ describe('los valores por defecto contra el CSS compilado', () => {
     expect(tables.triplets).toHaveLength(101);
     expect(fromLibrary(root, tables.triplets)).toEqual(tables.triplets);
     expect(fromLibrary(root, tables.rootColors)).toEqual(tables.rootColors);
-    expect(tables.wrappers.length).toBeGreaterThan(200);
+    // Bajó de ~240 a ~104 con #1345: la paleta extra sale del bundle por
+    // defecto, y con ella sus wrappers. El guardia sigue siendo que la
+    // tabla no se vacíe ni se quede corta en silencio.
+    expect(tables.wrappers.length).toBeGreaterThan(100);
     expect(fromLibrary(root, tables.wrappers)).toEqual(tables.wrappers);
     // Y en la otra dirección: todo wrapper del raíz compilado sale de
     // libraryWrapper, que es de donde theme-expand toma los que emite en una zona.

@@ -92,7 +92,7 @@ export const BasicQuickActions: Story = {
             style={{ minHeight: '160px', cursor: 'pointer' }}
             onClick={() => {}}
           >
-            <DIcon icon="CircleQuestionMark" hasCircle size="2.5rem" className="mb-3 text-indigo  bg-gray-50-500 bg-gray-50" />
+            <DIcon icon="CircleQuestionMark" hasCircle size="2.5rem" className="mb-3 text-info  bg-gray-50-500 bg-gray-50" />
             <h6 className="mb-1 text-center">Help</h6>
             <small className="text-body-secondary text-center">Support & FAQs</small>
           </button>
@@ -157,7 +157,7 @@ export const ExtendedQuickActions: Story = {
             style={{ minHeight: '160px', cursor: 'pointer' }}
             onClick={() => {}}
           >
-            <DIcon icon="CreditCard" hasCircle size="2.5rem" className="mb-3 text-purple bg-gray-50" />
+            <DIcon icon="CreditCard" hasCircle size="2.5rem" className="mb-3 text-primary bg-gray-50" />
             <h6 className="mb-1 text-center">Cards</h6>
             <small className="text-body-secondary text-center">Manage cards</small>
           </button>
@@ -169,7 +169,7 @@ export const ExtendedQuickActions: Story = {
             style={{ minHeight: '160px', cursor: 'pointer' }}
             onClick={() => {}}
           >
-            <DIcon icon="TrendingUp" hasCircle size="2.5rem" className="mb-3 text-teal  bg-gray-50" />
+            <DIcon icon="TrendingUp" hasCircle size="2.5rem" className="mb-3 text-success  bg-gray-50" />
             <h6 className="mb-1 text-center">Investments</h6>
             <small className="text-body-secondary text-center">Grow wealth</small>
           </button>
@@ -181,7 +181,7 @@ export const ExtendedQuickActions: Story = {
             style={{ minHeight: '160px', cursor: 'pointer' }}
             onClick={() => {}}
           >
-            <DIcon icon="Wallet" hasCircle size="2.5rem" className="mb-3 text-orange bg-gray-50" />
+            <DIcon icon="Wallet" hasCircle size="2.5rem" className="mb-3 text-warning bg-gray-50" />
             <h6 className="mb-1 text-center">Loans</h6>
             <small className="text-body-secondary text-center">Apply for credit</small>
           </button>
@@ -193,7 +193,7 @@ export const ExtendedQuickActions: Story = {
             style={{ minHeight: '160px', cursor: 'pointer' }}
             onClick={() => {}}
           >
-            <DIcon icon="Shield" hasCircle size="2.5rem" className="mb-3 text-indigo  bg-gray-50" />
+            <DIcon icon="Shield" hasCircle size="2.5rem" className="mb-3 text-info  bg-gray-50" />
             <h6 className="mb-1 text-center">Insurance</h6>
             <small className="text-body-secondary text-center">Protect assets</small>
           </button>
@@ -205,7 +205,7 @@ export const ExtendedQuickActions: Story = {
             style={{ minHeight: '160px', cursor: 'pointer' }}
             onClick={() => {}}
           >
-            <DIcon icon="Headset" hasCircle size="2.5rem" className="mb-3 text-pink  bg-gray-50" />
+            <DIcon icon="Headset" hasCircle size="2.5rem" className="mb-3 text-danger  bg-gray-50" />
             <h6 className="mb-1 text-center">Support</h6>
             <small className="text-body-secondary text-center">24/7 assistance</small>
           </button>
@@ -396,7 +396,7 @@ export const CompactGrid: Story = {
             style={{ minHeight: '120px', cursor: 'pointer' }}
             onClick={() => {}}
           >
-            <DIcon icon="TrendingUp" hasCircle size="2rem" className="mb-2 text-purple bg-gray-50" />
+            <DIcon icon="TrendingUp" hasCircle size="2rem" className="mb-2 text-primary bg-gray-50" />
             <small className="fw-semibold text-center">Invest</small>
           </button>
         </DLayout.Pane>
@@ -407,7 +407,7 @@ export const CompactGrid: Story = {
             style={{ minHeight: '120px', cursor: 'pointer' }}
             onClick={() => {}}
           >
-            <DIcon icon="Shield" hasCircle size="2rem" className="mb-2 text-orange bg-gray-50" />
+            <DIcon icon="Shield" hasCircle size="2rem" className="mb-2 text-warning bg-gray-50" />
             <small className="fw-semibold text-center">Insurance</small>
           </button>
         </DLayout.Pane>
@@ -524,19 +524,19 @@ export const SidebarListWithIcons: Story = {
           </DListGroup.Item>
           <DListGroup.Item action onClick={() => {}}>
             <div className="d-flex align-items-center py-2">
-              <DIcon icon="CreditCard" hasCircle size="1rem" className="me-3 text-purple bg-gray-50" />
+              <DIcon icon="CreditCard" hasCircle size="1rem" className="me-3 text-primary bg-gray-50" />
               <span className="fw-medium">Payments</span>
             </div>
           </DListGroup.Item>
           <DListGroup.Item action onClick={() => {}}>
             <div className="d-flex align-items-center py-2">
-              <DIcon icon="CreditCard" hasCircle size="1rem" className="me-3 text-orange bg-gray-50" />
+              <DIcon icon="CreditCard" hasCircle size="1rem" className="me-3 text-warning bg-gray-50" />
               <span className="fw-medium">Cards</span>
             </div>
           </DListGroup.Item>
           <DListGroup.Item action onClick={() => {}}>
             <div className="d-flex align-items-center py-2">
-              <DIcon icon="DollarSign" hasCircle size="1rem" className="me-3 text-teal  bg-gray-50" />
+              <DIcon icon="DollarSign" hasCircle size="1rem" className="me-3 text-success  bg-gray-50" />
               <span className="fw-medium">Loans</span>
             </div>
           </DListGroup.Item>
@@ -602,7 +602,7 @@ export const SidebarListWithBadges: Story = {
           <DListGroup.Item action onClick={() => {}}>
             <div className="d-flex align-items-center justify-content-between py-2">
               <div className="d-flex align-items-center">
-                <DIcon icon="Gift" hasCircle size="1rem" className="me-3 text-pink  bg-gray-50" />
+                <DIcon icon="Gift" hasCircle size="1rem" className="me-3 text-danger  bg-gray-50" />
                 <span className="fw-medium">Special Offers</span>
               </div>
               <DChip text="New" color="success" />
@@ -662,7 +662,7 @@ export const SidebarListGrouped: Story = {
           </DListGroup.Item>
           <DListGroup.Item action onClick={() => {}}>
             <div className="d-flex align-items-center py-2">
-              <DIcon icon="CreditCard" hasCircle size="1rem" className="me-3 text-purple bg-gray-50" />
+              <DIcon icon="CreditCard" hasCircle size="1rem" className="me-3 text-primary bg-gray-50" />
               <span className="fw-medium">Loans</span>
             </div>
           </DListGroup.Item>
