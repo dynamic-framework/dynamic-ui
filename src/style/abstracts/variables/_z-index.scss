@@ -8,6 +8,9 @@ $zindex-offcanvas-backdrop: 1050 !default;
 $zindex-offcanvas: 1055 !default;
 $zindex-modal-backdrop: 1050 !default;
 $zindex-modal: 1055 !default;
+// Bootstrap declares it after this file, and `$toast-container-z-index` reads
+// it before that: same value, taken from `node_modules/bootstrap/scss/_variables.scss`.
+$zindex-toast: 1090 !default;
 // scss-docs-end zindex-stack
 
 $zindex-levels: (

@@ -1,6 +1,6 @@
 import { act, render, renderHook } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { toast as reactHotToast, Toast } from 'react-hot-toast';
+import { toast as reactHotToast, Toast } from 'react-hot-toast/headless';
 import { DContextProvider } from '../../contexts';
 import useDToast from './useDToast';
 
@@ -18,11 +18,12 @@ const createMockToast = (overrides: Partial<Pick<Toast, 'id' | 'visible'>> = {})
 });
 
 // Mock react-hot-toast
-jest.mock('react-hot-toast', () => {
+jest.mock('react-hot-toast/headless', () => {
   /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
-  const actualModule = jest.requireActual('react-hot-toast');
+  const actualModule = jest.requireActual('react-hot-toast/headless');
   const mockCustom = jest.fn();
   const mockDismiss = jest.fn();
+  const mockRemove = jest.fn();
 
   return {
     ...actualModule,
@@ -32,6 +33,7 @@ jest.mock('react-hot-toast', () => {
       /* eslint-enable */
       custom: mockCustom,
       dismiss: mockDismiss,
+      remove: mockRemove,
     },
   };
   /* eslint-enable */
@@ -41,6 +43,8 @@ jest.mock('react-hot-toast', () => {
 const mockCustom = (reactHotToast.custom as jest.MockedFunction<typeof reactHotToast.custom>);
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const mockDismiss = (reactHotToast.dismiss as jest.MockedFunction<typeof reactHotToast.dismiss>);
+// eslint-disable-next-line @typescript-eslint/unbound-method
+const mockRemove = (reactHotToast.remove as jest.MockedFunction<typeof reactHotToast.remove>);
 
 const renderWithContext = (hook: UseDToastHook) => renderHook(hook, {
   wrapper: ({ children }) => (
@@ -61,6 +65,18 @@ describe('useDToast', () => {
 
     expect(result.current).toHaveProperty('toast');
     expect(typeof result.current.toast).toBe('function');
+  });
+
+  it('should dismiss and remove through the headless store', () => {
+    const { result } = renderWithContext(() => useDToast());
+
+    act(() => {
+      result.current.dismiss('to-dismiss');
+      result.current.remove('to-remove');
+    });
+
+    expect(mockDismiss).toHaveBeenCalledWith('to-dismiss');
+    expect(mockRemove).toHaveBeenCalledWith('to-remove');
   });
 
   it('should call reactHotToast.custom with function data', () => {
@@ -128,7 +144,7 @@ describe('useDToast', () => {
     expect(mockCustom).toHaveBeenCalledWith(expect.any(Function), toastProps);
   });
 
-  it('should return null when toast is not visible', () => {
+  it('should keep rendering the toast while it animates out', () => {
     const { result } = renderWithContext(() => useDToast());
 
     act(() => {
@@ -137,10 +153,16 @@ describe('useDToast', () => {
       });
     });
 
+    // The container unmounts the toast when the exit animation ends; the
+    // render function keeps the content on screen while it plays.
     const renderFunction = mockCustom.mock.calls[0][0] as ToastRenderFunction;
-    const toastElement = renderFunction(createMockToast({ visible: false }));
+    const { container } = render(
+      <DContextProvider>
+        {renderFunction(createMockToast({ visible: false }))}
+      </DContextProvider>,
+    );
 
-    expect(toastElement).toBeNull();
+    expect(container.querySelector('.toast-title')).toHaveTextContent('Test Title');
   });
 
   it('should use custom close icon', () => {

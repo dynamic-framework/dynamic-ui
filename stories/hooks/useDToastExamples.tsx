@@ -1,4 +1,4 @@
-import { toast as reactToast, Toast } from 'react-hot-toast';
+import { toast as reactToast, Toast } from 'react-hot-toast/headless';
 
 import { DContextProvider } from '../../src';
 import DButton from '../../src/components/DButton';
@@ -114,10 +114,7 @@ export function ExampleFullToastRoot({ type = 'base' }: { type: string }) {
   );
 }
 
-export function CustomToastExample({ id, visible }: Toast) {
-  if (!visible) {
-    return null;
-  }
+export function CustomToastExample({ id }: Toast) {
   return (
     <div className="bg-secondary-subtle rounded-2 p-4 text-center">
       <p className="fw-bold mt-0">Toast!</p>
