@@ -139,11 +139,12 @@ export function DPortalContextProvider<T extends Record<string, unknown>>(
   // renderer taking over from the static one and remounting them all — and a
   // stale run here is what leaves the live panel inert.
   useEffect(() => {
-    const top = stack.length > 0
-      ? document.getElementById(stack[stack.length - 1].name)
-      : null;
-    const panels = document.querySelectorAll<HTMLElement>(`#${portalName} .${STACK_CLASS} > .portal`);
-    inertPanelsBelowTop(portalName, Array.from(panels), top);
+    const panels = Array.from(
+      document.querySelectorAll<HTMLElement>(`#${portalName} .${STACK_CLASS} > .portal`),
+    );
+    const topName = stack[stack.length - 1]?.name;
+    const top = panels.find((panel) => panel.id === topName) ?? null;
+    inertPanelsBelowTop(portalName, panels, top);
   });
 
   useEffect(() => () => releaseInertPanels(portalName), [portalName]);
