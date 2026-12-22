@@ -231,6 +231,30 @@ describe('DPortalContextProvider', () => {
       await waitFor(() => expect(container).not.toHaveAttribute('inert'));
     });
 
+    // `PortalNameIsolation` in the stories mounts two providers that register
+    // the same portal name, so both panels carry the same id at once.
+    it('keeps each provider to the panels of its own scope', async () => {
+      render(
+        <>
+          <DContextProvider portalName="portal-scope-a" availablePortals={{ example: ExamplePortal }}>
+            <Opener />
+          </DContextProvider>
+          <DContextProvider portalName="portal-scope-b" availablePortals={{ example: ExamplePortal }}>
+            <Opener />
+          </DContextProvider>
+        </>,
+      );
+      const [openA, openB] = screen.getAllByText('Open');
+      fireEvent.click(openA);
+      fireEvent.click(openB);
+      await act(async () => {});
+
+      // Looking the top panel up across the whole document would hand the
+      // second provider the first one's panel, and it would mark its own.
+      expect(document.querySelector('#portal-scope-a .portal')).not.toHaveAttribute('inert');
+      expect(document.querySelector('#portal-scope-b .portal')).not.toHaveAttribute('inert');
+    });
+
     it('leaves only the top panel reachable when they stack', async () => {
       render(
         <DContextProvider availablePortals={{ example: ParentPortal, second: ExamplePortal }}>
