@@ -143,7 +143,10 @@ function DModal(
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{
         ...(transition ?? defaultTransition),
-        delay: 0.15,
+        // El retardo deja salir primero a lo que haya encima, pero un
+        // consumidor que pida el suyo manda: con `prefers-reduced-motion` la
+        // salida tiene que ser inmediata.
+        delay: transition?.delay ?? 0.15,
       }}
       {...staticBackdrop && ({
         [`data-${PREFIX_BS}backdrop`]: 'static',
