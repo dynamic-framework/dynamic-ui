@@ -1,11 +1,13 @@
 import {
   allowFocusWithin,
   inertPanelsBelowTop,
+  releaseInertPanels,
   requestInertBackground,
 } from '../inertBackground';
 
 const FIRST = Symbol('first');
 const SECOND = Symbol('second');
+const SCOPE = 'd-portal';
 
 function buildBody() {
   document.body.innerHTML = `
@@ -23,7 +25,8 @@ describe('inertBackground', () => {
     // Leaves the module state clean for the next case.
     requestInertBackground(FIRST, 0, null);
     requestInertBackground(SECOND, 0, null);
-    inertPanelsBelowTop([], -1);
+    releaseInertPanels(SCOPE);
+    releaseInertPanels('other-scope');
     document.body.innerHTML = '';
   });
 
@@ -83,9 +86,9 @@ describe('inertBackground', () => {
   it('marks every panel but the top one, the ones on their way out included', () => {
     const [below, top, leaving] = ['a', 'b', 'c'].map(() => document.createElement('div'));
 
-    // A panel on its way out stays mounted behind the top one for as long as
-    // its exit animation runs.
-    inertPanelsBelowTop([below, top, leaving], 1);
+    // A panel on its way out stays mounted for as long as its exit animation
+    // runs, and it can sit on either side of the live one.
+    inertPanelsBelowTop(SCOPE, [below, top, leaving], top);
 
     expect(below).toHaveAttribute('inert');
     expect(top).not.toHaveAttribute('inert');
@@ -94,9 +97,40 @@ describe('inertBackground', () => {
 
   it('gives the panel underneath back its place when the top one closes', () => {
     const [below, top] = ['a', 'b'].map(() => document.createElement('div'));
-    inertPanelsBelowTop([below, top], 1);
+    inertPanelsBelowTop(SCOPE, [below, top], top);
 
-    inertPanelsBelowTop([below], 0);
+    inertPanelsBelowTop(SCOPE, [below], below);
+
+    expect(below).not.toHaveAttribute('inert');
+  });
+
+  it('marks nothing when the top panel cannot be identified', () => {
+    const [first, second] = ['a', 'b'].map(() => document.createElement('div'));
+
+    inertPanelsBelowTop(SCOPE, [first, second], null);
+
+    // Everything reachable is the harmless end of being wrong; marking the
+    // live panel would lock the user out of what they just opened.
+    expect(first).not.toHaveAttribute('inert');
+    expect(second).not.toHaveAttribute('inert');
+  });
+
+  it('leaves the panels of another portal scope alone', () => {
+    const [below, top] = ['a', 'b'].map(() => document.createElement('div'));
+    inertPanelsBelowTop(SCOPE, [below, top], top);
+
+    // A second provider mounting with nothing open must not hand back the
+    // panels of the first one.
+    inertPanelsBelowTop('other-scope', [], null);
+
+    expect(below).toHaveAttribute('inert');
+  });
+
+  it('gives back its own panels when a provider goes away', () => {
+    const [below, top] = ['a', 'b'].map(() => document.createElement('div'));
+    inertPanelsBelowTop(SCOPE, [below, top], top);
+
+    releaseInertPanels(SCOPE);
 
     expect(below).not.toHaveAttribute('inert');
   });

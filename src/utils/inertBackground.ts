@@ -18,8 +18,12 @@
  */
 const marked = new Set<HTMLElement>();
 
-/** The panels left below the top one. */
-const markedPanels = new Set<HTMLElement>();
+/**
+ * The panels left below the top one, per portal scope. Two providers with
+ * different `portalName` are independent — `PortalNameIsolation` in the
+ * stories relies on that — so one of them must not clear the other's marks.
+ */
+const markedPanels = new Map<string, Set<HTMLElement>>();
 
 /** How many panels each caller has open. */
 const demands = new Map<symbol, number>();
@@ -107,7 +111,8 @@ export function allowFocusWithin(element: Element | null): void {
   if (!element) {
     return;
   }
-  [marked, markedPanels].forEach((group) => {
+  const groups = [marked, ...markedPanels.values()];
+  groups.forEach((group) => {
     group.forEach((candidate) => {
       if (candidate.contains(element)) {
         candidate.removeAttribute('inert');
@@ -120,23 +125,61 @@ export function allowFocusWithin(element: Element | null): void {
  * Leaves only the top panel of the stack reachable: the ones below it leave
  * the tree just like the page behind.
  *
- * The top one is pointed at by index rather than taken as the last in the DOM
- * because a panel on its way out stays mounted for as long as its exit
- * animation runs, after the top one and already off the stack. That one is
- * marked too.
+ * The top one is passed as an element and not as an index: a panel on its way
+ * out stays mounted for as long as its exit animation runs, and where it sits
+ * among the mounted ones depends on how it was closed. Replacing a panel —
+ * closing one and opening another in the same event — leaves the one on its
+ * way out *before* the live one, so counting positions would mark the live
+ * panel instead.
  *
- * @param panels - Mounted panels, in DOM order.
- * @param topIndex - Index of the top one; -1 once none is left open.
+ * @param scope - Portal name, so each provider only touches its own marks.
+ * @param panels - Mounted panels of that scope.
+ * @param top - The live panel on top, or null when none can be identified.
  */
-export function inertPanelsBelowTop(panels: HTMLElement[], topIndex: number): void {
-  markedPanels.forEach((panel) => panel.removeAttribute('inert'));
-  markedPanels.clear();
+export function inertPanelsBelowTop(
+  scope: string,
+  panels: HTMLElement[],
+  top: HTMLElement | null,
+): void {
+  const previous = markedPanels.get(scope) ?? new Set<HTMLElement>();
+  const next = new Set<HTMLElement>();
 
-  panels.forEach((panel, index) => {
-    if (index === topIndex || panel.hasAttribute('inert')) {
-      return;
+  // Without a top there is nothing to keep reachable, so nothing is marked:
+  // leaving every panel reachable is the harmless end of being wrong, while
+  // marking the live one locks the user out of the panel they just opened.
+  if (top) {
+    panels.forEach((panel) => {
+      if (panel === top) {
+        return;
+      }
+      if (previous.has(panel)) {
+        next.add(panel);
+        return;
+      }
+      // Anything already inert on its own keeps its own state.
+      if (panel.hasAttribute('inert')) {
+        return;
+      }
+      panel.setAttribute('inert', '');
+      next.add(panel);
+    });
+  }
+
+  previous.forEach((panel) => {
+    if (!next.has(panel)) {
+      panel.removeAttribute('inert');
     }
-    panel.setAttribute('inert', '');
-    markedPanels.add(panel);
   });
+
+  if (next.size > 0) {
+    markedPanels.set(scope, next);
+  } else {
+    markedPanels.delete(scope);
+  }
+}
+
+/** Gives back every panel of a scope, for a provider that goes away. */
+export function releaseInertPanels(scope: string): void {
+  markedPanels.get(scope)?.forEach((panel) => panel.removeAttribute('inert'));
+  markedPanels.delete(scope);
 }

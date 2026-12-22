@@ -13,8 +13,10 @@ import { useDPortalContext, type PortalProps } from './DPortalContext';
 
 type Payloads = { example: { title: string }; second: { title: string } };
 
-function ExamplePortal({ payload }: PortalProps<Payloads['example']>) {
-  return <div className="portal">{payload.title}</div>;
+function ExamplePortal({ name, payload }: PortalProps<Payloads['example']>) {
+  // `id={name}` is what `DModal` and `DOffcanvas` do, and what lets the
+  // provider tell the live top panel from the ones on their way out.
+  return <div className="portal" id={name}>{payload.title}</div>;
 }
 
 function Opener() {
@@ -32,10 +34,10 @@ function Opener() {
  * looks like in practice: the trigger of the second portal lives in the first
  * one and is still mounted when the second closes.
  */
-function ParentPortal({ payload }: PortalProps<Payloads['example']>) {
+function ParentPortal({ name, payload }: PortalProps<Payloads['example']>) {
   const { openPortal } = useDPortalContext<Payloads>();
   return (
-    <div className="portal">
+    <div className="portal" id={name}>
       {payload.title}
       <button type="button" onClick={() => openPortal('second', { title: 'Second portal' })}>Open second</button>
     </div>

@@ -20,7 +20,7 @@ import useInertBackgroundEffect from '../hooks/useInertBackgroundEffect';
 import usePortal from '../hooks/usePortal';
 import useStackState from '../hooks/useStackState';
 import getKeyboardFocusableElements from '../utils/getKeyboardFocusableElements';
-import { allowFocusWithin, inertPanelsBelowTop } from '../utils/inertBackground';
+import { allowFocusWithin, inertPanelsBelowTop, releaseInertPanels } from '../utils/inertBackground';
 import { getPortalStack, subscribePortalStack } from './portal/portalStackRegistry';
 
 type PortalComponent<P = any> = FC<PortalProps<P>>;
@@ -129,11 +129,24 @@ export function DPortalContextProvider<T extends Record<string, unknown>>(
 
   // Only the top panel stays reachable. It is read from the DOM and not from
   // the render because the panels are drawn by the component the consumer
-  // registered: there is nowhere here to hang the attribute on them.
+  // registered: there is nowhere here to hang the attribute on them. The top
+  // one is found by id, which `DModal` and `DOffcanvas` take from `name`; a
+  // portal component that does not do the same cannot be identified, and then
+  // no panel is marked at all.
+  //
+  // No dependency list on purpose. The mounted panels change without the stack
+  // changing length — replacing a panel within one event, or the animated
+  // renderer taking over from the static one and remounting them all — and a
+  // stale run here is what leaves the live panel inert.
   useEffect(() => {
+    const top = stack.length > 0
+      ? document.getElementById(stack[stack.length - 1].name)
+      : null;
     const panels = document.querySelectorAll<HTMLElement>(`#${portalName} .${STACK_CLASS} > .portal`);
-    inertPanelsBelowTop(Array.from(panels), stack.length - 1);
-  }, [portalName, stack.length]);
+    inertPanelsBelowTop(portalName, Array.from(panels), top);
+  });
+
+  useEffect(() => () => releaseInertPanels(portalName), [portalName]);
 
   // The animated stack (framer-motion) is registered by the overlay components
   // when they are imported; until then the static renderer is used.
