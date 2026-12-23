@@ -1,6 +1,6 @@
 {
   "dynamicUi": "2.13.0",
-  "count": 1923,
+  "count": 1924,
   "tokens": [
     "--bs-accordion-active-bg",
     "--bs-accordion-active-color",
@@ -1706,6 +1706,7 @@
     "--bs-step-check-border-color",
     "--bs-step-container-gap",
     "--bs-step-current-background-color",
+    "--bs-step-current-label-font-weight",
     "--bs-step-current-step-color",
     "--bs-step-current-step-font-weight",
     "--bs-step-current-step-z-index",

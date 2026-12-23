@@ -3,8 +3,10 @@
 // Todo lo que hay aquí está verificado contra el CSS compilado de Dynamic UI
 // (dist/css/dynamic-ui.css), no contra stories/foundations/*.mdx, que documentan el
 // formato incorrecto (`--bs-primary: #hex`). Las rampas y los pares horneados se
-// comprobaron en 2.8.0 y siguen igual en 2.10.0; el inventario de nombres de
-// known-tokens.json sí está tomado del CSS publicado de 2.10.0.
+// comprobaron a mano y se revisan cuando cambia src/style/; el inventario de
+// nombres de known-tokens.json se regenera desde ese mismo CSS con
+// `npm run build:known-tokens` y lleva dentro la versión de la que salió
+// (`dynamicUi`), que es la que vale como referencia.
 //
 // Referencias en el código fuente:
 //   src/style/abstracts/variables/_colors.scss  → rampas, $theme-colors-mapping
