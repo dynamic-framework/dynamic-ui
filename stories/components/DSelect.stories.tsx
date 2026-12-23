@@ -249,7 +249,7 @@ contrast the pair already has. Declaring a background on your own means declarin
     menuWithMaxContent: {
       control: 'boolean',
       type: 'boolean',
-      description: 'Determines if the menu should have maximum content height',
+      description: 'Sizes the menu to its widest option (`width: max-content`) instead of to the control, keeping the control width as the minimum',
       table: { category: 'Appearance' },
     },
     disabled: {
@@ -563,6 +563,12 @@ const OPTIONS = [
   { label: 'Option 3', value: '3' },
 ];
 
+const OPTIONS_WITH_LONG_LABEL = [
+  { label: 'Current account in local currency', value: '1' },
+  { label: 'Savings account in foreign currency', value: '2' },
+  { label: 'Credit card', value: '3' },
+];
+
 const OPTIONS_WITH_ICON = [
   { label: 'Option 1', value: '1', icon: 'Flame' },
   { label: 'Option 2', value: '2', icon: 'Calendar' },
@@ -619,6 +625,43 @@ export const SelectedWithMenuOpen: Story = {
       minWidth: '200px',
     },
   },
+};
+
+export const MaxContentCheck: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'The same narrow control (140px) with long options, with and without '
+          + '`menuWithMaxContent`: the menu is as wide as its widest option on the left, and '
+          + 'wrapped to the width of the control on the right.',
+      },
+    },
+  },
+  render: () => (
+    <div className="d-flex gap-5" style={{ height: 260 }}>
+      <div style={{ width: 320 }}>
+        <p className="fw-bold mb-2">menuWithMaxContent</p>
+        <DSelect
+          id="componentId17"
+          options={OPTIONS_WITH_LONG_LABEL}
+          defaultValue={OPTIONS_WITH_LONG_LABEL[0]}
+          defaultMenuIsOpen
+          menuWithMaxContent
+          style={{ width: '140px' }}
+        />
+      </div>
+      <div style={{ width: 320 }}>
+        <p className="fw-bold mb-2">without the prop</p>
+        <DSelect
+          id="componentId18"
+          options={OPTIONS_WITH_LONG_LABEL}
+          defaultValue={OPTIONS_WITH_LONG_LABEL[0]}
+          defaultMenuIsOpen
+          style={{ width: '140px' }}
+        />
+      </div>
+    </div>
+  ),
 };
 
 export const Multi: Story = {
