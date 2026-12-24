@@ -162,11 +162,14 @@ const DButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, Props>((props,
             : undefined),
         }}
         aria-label={ariaLabel}
-        aria-busy={loading}
-        aria-disabled={isDisabled}
         onClick={handleClick}
         {...dataAttributes}
         {...omitButtonOnlyProps(rest)}
+        // After the spread: these are not forwarded props but the state of
+        // the component itself, which already blocks the click while loading.
+        // An `aria-busy={false}` from the caller would announce otherwise.
+        aria-busy={loading}
+        aria-disabled={isDisabled}
       >
         {loading && (
           <span className="btn-loading">

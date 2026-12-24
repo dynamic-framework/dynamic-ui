@@ -145,9 +145,12 @@ export default function DButtonIcon(
         style={style}
         onClick={clickHandler}
         aria-label={ariaLabel}
-        aria-disabled={isDisabled}
         {...dataAttributes}
         {...omitButtonOnlyProps(rest)}
+        // After the spread: this is not a forwarded prop but the state of the
+        // component itself, which already blocks the click. An
+        // `aria-disabled={false}` from the caller would announce otherwise.
+        aria-disabled={isDisabled}
       >
         {loading
           ? (

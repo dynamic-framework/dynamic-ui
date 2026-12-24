@@ -370,6 +370,30 @@ describe('<DButton />', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  // The component blocks the click while loading, so it is the one that gets
+  // to say so: these two are its own state, not props being forwarded.
+  it('Should keep the computed anchor state over a conflicting value', () => {
+    const onClick = jest.fn();
+
+    render(
+      <DButton
+        text="Ver"
+        href="/detalle"
+        loading
+        aria-busy={false}
+        aria-disabled={false}
+        onClick={onClick}
+      />,
+    );
+
+    const anchor = screen.getByRole('link');
+    expect(anchor).toHaveAttribute('aria-busy', 'true');
+    expect(anchor).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(anchor);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['primary', 'Soft Primary'],
     ['secondary', 'Soft Secondary'],

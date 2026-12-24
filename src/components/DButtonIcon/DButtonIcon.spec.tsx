@@ -286,6 +286,29 @@ describe('<DButtonIcon />', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  // The component blocks the click when disabled, so it is the one that gets
+  // to say so: this is its own state, not a prop being forwarded.
+  it('Should keep the computed anchor state over a conflicting value', () => {
+    const onClick = jest.fn();
+
+    const { container } = render(
+      <DButtonIcon
+        icon="X"
+        aria-label="Ver"
+        href="/detalle"
+        disabled
+        aria-disabled={false}
+        onClick={onClick}
+      />,
+    );
+
+    const anchor = container.querySelector('a') as HTMLAnchorElement;
+    expect(anchor).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(anchor);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it('Falls back to context icon configuration when no icon family props are provided', () => {
     const { container } = render(
       <DContextProvider
