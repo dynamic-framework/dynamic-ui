@@ -44,6 +44,80 @@ describe('<DTabs />', () => {
     expect(document.activeElement).toBe(tab1);
   });
 
+  // #1452 — the arrows moved the selection without telling the application,
+  // so a panel loaded from `onChange` stayed behind for keyboard users.
+  describe('the arrows announce the change like a click does', () => {
+    it.each([
+      ['ArrowRight', 'ArrowLeft', false],
+      ['ArrowDown', 'ArrowUp', true],
+    ])('calls onChange once on %s and %s', (forward, backward, vertical) => {
+      const onChange = jest.fn();
+      const opts = [
+        { label: 'Tab 1', tab: 'tab1' },
+        { label: 'Tab 2', tab: 'tab2' },
+      ];
+      render(<DTabs options={opts} defaultSelected="tab1" onChange={onChange} vertical={vertical} />);
+      const tab1 = screen.getByRole('tab', { name: 'Tab 1' });
+      const tab2 = screen.getByRole('tab', { name: 'Tab 2' });
+
+      tab1.focus();
+      fireEvent.keyDown(tab1, { key: forward });
+      expect(tab2).toHaveAttribute('aria-selected', 'true');
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(opts[1]);
+
+      fireEvent.keyDown(tab2, { key: backward });
+      expect(onChange).toHaveBeenCalledTimes(2);
+      expect(onChange).toHaveBeenLastCalledWith(opts[0]);
+    });
+
+    it('announces the tab a click would select, skipping the disabled ones', () => {
+      const onChange = jest.fn();
+      const opts = [
+        { label: 'Tab 1', tab: 'tab1' },
+        { label: 'Tab 2', tab: 'tab2', disabled: true },
+        { label: 'Tab 3', tab: 'tab3' },
+      ];
+      render(<DTabs options={opts} defaultSelected="tab1" onChange={onChange} />);
+      const tab1 = screen.getByRole('tab', { name: 'Tab 1' });
+
+      tab1.focus();
+      fireEvent.keyDown(tab1, { key: 'ArrowRight' });
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(opts[2]);
+    });
+
+    it('says nothing when the arrow lands back on the selected tab', () => {
+      const onChange = jest.fn();
+      const opts = [
+        { label: 'Tab 1', tab: 'tab1' },
+        { label: 'Tab 2', tab: 'tab2', disabled: true },
+      ];
+      render(<DTabs options={opts} defaultSelected="tab1" onChange={onChange} />);
+      const tab1 = screen.getByRole('tab', { name: 'Tab 1' });
+
+      tab1.focus();
+      fireEvent.keyDown(tab1, { key: 'ArrowRight' });
+
+      expect(tab1).toHaveFocus();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('says nothing on mount or when defaultSelected changes', () => {
+      const onChange = jest.fn();
+      const { rerender } = render(
+        <DTabs options={options} defaultSelected="tab1" onChange={onChange} />,
+      );
+      expect(onChange).not.toHaveBeenCalled();
+
+      rerender(<DTabs options={options} defaultSelected="tab2" onChange={onChange} />);
+
+      expect(screen.getByRole('tab', { name: 'Tab 2' })).toHaveAttribute('aria-selected', 'true');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
   it.each([
     ['without StrictMode', false],
     ['under StrictMode', true],
