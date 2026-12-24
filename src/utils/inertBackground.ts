@@ -39,12 +39,19 @@ function totalDemand(): number {
 /**
  * The siblings of the portal node, which is where the page lives. Other portal
  * nodes are skipped: that is where the panels on top are drawn.
+ *
+ * Floating UI portals are skipped too. `DTooltip` mounts its `FloatingPortal`
+ * into the body even while closed, and a panel holding one puts that node in
+ * the body before this runs: taken for background, the tooltip of an open
+ * panel would be drawn and yet be out of the tree, with its trigger left
+ * without a description and anything focusable in it out of reach.
  */
 function collectBackground(portalNode: Element | null): HTMLElement[] {
   return Array.from(document.body.children).filter((child): child is HTMLElement => (
     child instanceof HTMLElement
     && child !== portalNode
     && !child.classList.contains('d-portal')
+    && !child.hasAttribute('data-floating-ui-portal')
     && !child.hasAttribute('inert')
   ));
 }
@@ -152,7 +159,11 @@ export function inertPanelsBelowTop(
       if (panel === top) {
         return;
       }
+      // Marked again and not taken for granted: `allowFocusWithin` lifts the
+      // attribute to hand the focus back without leaving the set, so a panel
+      // still in `previous` may well have lost it.
       if (previous.has(panel)) {
+        panel.setAttribute('inert', '');
         next.add(panel);
         return;
       }

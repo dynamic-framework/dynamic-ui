@@ -14,11 +14,14 @@ import { useDPortalContext, type PortalProps } from './DPortalContext';
 // about those extra panels, so they live apart from `DPortalContext.spec.tsx`,
 // which runs on the static renderer.
 import DModal from '../components/DModal';
+import DTooltip from '../components/DTooltip';
 
 type Payloads = {
   first: Record<string, never>;
   replacement: Record<string, never>;
   third: Record<string, never>;
+  stacked: Record<string, never>;
+  withTooltip: Record<string, never>;
 };
 
 /** Closes itself and opens another panel within the same event. */
@@ -52,9 +55,40 @@ function ThirdPanel({ name }: PortalProps) {
   return <DModal name={name} ariaLabel="Third"><span>Third</span></DModal>;
 }
 
+/** Opens another panel on top, which is where the replacement happens. */
+function StackingPanel({ name }: PortalProps) {
+  const { openPortal } = useDPortalContext<Payloads>();
+  return (
+    <DModal name={name} ariaLabel="Stacked base">
+      <button type="button" onClick={() => openPortal('first', {})}>Open on top</button>
+    </DModal>
+  );
+}
+
+/** `DTooltip` mounts its `FloatingPortal` into the body even while closed. */
+function TooltipPanel({ name }: PortalProps) {
+  return (
+    <DModal name={name} ariaLabel="With tooltip">
+      <DTooltip Component={<button type="button">Hint</button>} open>
+        <a href="#somewhere">More</a>
+      </DTooltip>
+    </DModal>
+  );
+}
+
 function Opener() {
   const { openPortal } = useDPortalContext<Payloads>();
   return <button type="button" onClick={() => openPortal('first', {})}>Open first</button>;
+}
+
+function TooltipOpener() {
+  const { openPortal } = useDPortalContext<Payloads>();
+  return <button type="button" onClick={() => openPortal('withTooltip', {})}>Open tooltip panel</button>;
+}
+
+function StackedOpener() {
+  const { openPortal } = useDPortalContext<Payloads>();
+  return <button type="button" onClick={() => openPortal('stacked', {})}>Open base</button>;
 }
 
 const renderPortals = () => render(
@@ -65,6 +99,18 @@ const renderPortals = () => render(
   }}
   >
     <Opener />
+  </DContextProvider>,
+);
+
+const renderStacked = () => render(
+  <DContextProvider availablePortals={{
+    stacked: StackingPanel,
+    first: ReplacingPanel,
+    replacement: ReplacementPanel,
+    third: ThirdPanel,
+  }}
+  >
+    <StackedOpener />
   </DContextProvider>,
 );
 
@@ -95,6 +141,26 @@ describe('a panel replaced within one event', () => {
     expect(panel('replacement')).toHaveAttribute('inert');
   });
 
+  // The panel underneath holds the trigger of the one being replaced, so
+  // closing lifts its `inert` to give the focus back.
+  it('should put back the inert of the panel underneath', async () => {
+    renderStacked();
+    fireEvent.click(screen.getByText('Open base'));
+    await act(async () => {});
+
+    const trigger = screen.getByText('Open on top');
+    trigger.focus();
+    fireEvent.click(trigger);
+    await act(async () => {});
+    expect(panel('stacked')).toHaveAttribute('inert');
+
+    // Replacing the top panel from inside itself.
+    fireEvent.click(screen.getByText('Replace'));
+    await act(async () => {});
+
+    expect(panel('stacked')).toHaveAttribute('inert');
+  });
+
   it('should keep the page behind out of reach', async () => {
     const { container } = renderPortals();
     // Focused on purpose: `closePortal` gives the focus back to whoever
@@ -112,5 +178,27 @@ describe('a panel replaced within one event', () => {
     await act(async () => {});
 
     expect(container).toHaveAttribute('inert');
+  });
+});
+
+describe('a panel holding a floating portal', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  // The floating portal is a sibling of the portal node in the body, created
+  // before the provider takes its snapshot of what the background is.
+  it('should leave the floating content of an open panel reachable', async () => {
+    render(
+      <DContextProvider availablePortals={{ withTooltip: TooltipPanel }}>
+        <TooltipOpener />
+      </DContextProvider>,
+    );
+    fireEvent.click(screen.getByText('Open tooltip panel'));
+    await act(async () => {});
+
+    const floating = document.querySelector('[data-floating-ui-portal]');
+    expect(floating).toBeInTheDocument();
+    expect(floating).not.toHaveAttribute('inert');
   });
 });
