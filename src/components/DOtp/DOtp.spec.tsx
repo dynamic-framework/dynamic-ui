@@ -116,6 +116,40 @@ describe('DOtp', () => {
       });
     });
 
+    it('traduce la cuenta regresiva con texts.countdown', () => {
+      render(
+        <DOtp
+          action={() => {}}
+          seconds={15}
+          texts={{ countdown: (secondsLeft) => `Reenviar en ${secondsLeft}s` }}
+        />,
+      );
+
+      expect(screen.getByText('Reenviar en 15s')).toBeInTheDocument();
+      expect(screen.queryByText(/Didn't get any code/)).not.toBeInTheDocument();
+    });
+
+    it('traduce el nombre de los campos con texts.pinAriaLabel', () => {
+      render(
+        <DOtp
+          action={() => {}}
+          otpSize={4}
+          texts={{ pinAriaLabel: (index, total) => `Dígito ${index} de ${total}` }}
+        />,
+      );
+
+      const fields = screen.getAllByRole('textbox');
+      expect(fields[0]).toHaveAccessibleName('Dígito 1 de 4');
+      expect(fields[3]).toHaveAccessibleName('Dígito 4 de 4');
+    });
+
+    it('conserva los textos en inglés de la cuenta regresiva y los campos sin esas props', () => {
+      render(<DOtp action={() => {}} seconds={15} otpSize={2} />);
+
+      expect(screen.getByText("Didn't get any code? Resend in: 15s")).toBeInTheDocument();
+      expect(screen.getAllByRole('textbox')[0]).toHaveAccessibleName('Pin character number 1 of 2');
+    });
+
     it('un texts completo sobrescribe todos los textos', () => {
       render(
         <DOtp

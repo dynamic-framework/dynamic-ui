@@ -323,6 +323,24 @@ describe('<DOffcanvas />', () => {
     });
   });
 
+  describe('<DOffcanvas.Header />', () => {
+    it('should name the close button in the given language', () => {
+      render(
+        <DOffcanvas.Header showCloseButton closeAriaLabel="Cerrar">
+          Header
+        </DOffcanvas.Header>,
+      );
+
+      expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
+    });
+
+    it('should keep the English name without the prop', () => {
+      render(<DOffcanvas.Header showCloseButton>Header</DOffcanvas.Header>);
+
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    });
+  });
+
   describe('<DOffcanvas.Footer />', () => {
     it('should apply an action placement class', () => {
       const { container } = render(
