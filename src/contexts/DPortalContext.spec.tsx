@@ -13,8 +13,10 @@ import { useDPortalContext, type PortalProps } from './DPortalContext';
 
 type Payloads = { example: { title: string }; second: { title: string } };
 
-function ExamplePortal({ payload }: PortalProps<Payloads['example']>) {
-  return <div className="portal">{payload.title}</div>;
+function ExamplePortal({ name, payload }: PortalProps<Payloads['example']>) {
+  // `id={name}` is what `DModal` and `DOffcanvas` do, and what lets the
+  // provider tell the live top panel from the ones on their way out.
+  return <div className="portal" id={name}>{payload.title}</div>;
 }
 
 function Opener() {
@@ -32,10 +34,10 @@ function Opener() {
  * looks like in practice: the trigger of the second portal lives in the first
  * one and is still mounted when the second closes.
  */
-function ParentPortal({ payload }: PortalProps<Payloads['example']>) {
+function ParentPortal({ name, payload }: PortalProps<Payloads['example']>) {
   const { openPortal } = useDPortalContext<Payloads>();
   return (
-    <div className="portal">
+    <div className="portal" id={name}>
       {payload.title}
       <button type="button" onClick={() => openPortal('second', { title: 'Second portal' })}>Open second</button>
     </div>
@@ -211,6 +213,66 @@ describe('DPortalContextProvider', () => {
       await waitFor(() => expect(document.querySelector('#d-portal .portal')).not.toBeInTheDocument());
       // Focusing a detached element silently drops the focus; nothing moves.
       expect(document.activeElement).toBe(document.body);
+    });
+  });
+  // #1417 — `aria-modal` alone did not keep assistive technology out of the
+  // page behind an open panel.
+  describe('the content behind an open panel leaves the accessibility tree', () => {
+    it('marks the siblings of the portal node, and only while a panel is open', async () => {
+      const { container } = renderWithPortals();
+      expect(container).not.toHaveAttribute('inert');
+
+      fireEvent.click(screen.getByText('Open'));
+      await screen.findByText('Portal content');
+      expect(container).toHaveAttribute('inert');
+      expect(document.getElementById('d-portal')).not.toHaveAttribute('inert');
+
+      fireEvent.click(screen.getByText('Close'));
+      await waitFor(() => expect(container).not.toHaveAttribute('inert'));
+    });
+
+    // `PortalNameIsolation` in the stories mounts two providers that register
+    // the same portal name, so both panels carry the same id at once.
+    it('keeps each provider to the panels of its own scope', async () => {
+      render(
+        <>
+          <DContextProvider portalName="portal-scope-a" availablePortals={{ example: ExamplePortal }}>
+            <Opener />
+          </DContextProvider>
+          <DContextProvider portalName="portal-scope-b" availablePortals={{ example: ExamplePortal }}>
+            <Opener />
+          </DContextProvider>
+        </>,
+      );
+      const [openA, openB] = screen.getAllByText('Open');
+      fireEvent.click(openA);
+      fireEvent.click(openB);
+      await act(async () => {});
+
+      // Looking the top panel up across the whole document would hand the
+      // second provider the first one's panel, and it would mark its own.
+      expect(document.querySelector('#portal-scope-a .portal')).not.toHaveAttribute('inert');
+      expect(document.querySelector('#portal-scope-b .portal')).not.toHaveAttribute('inert');
+    });
+
+    it('leaves only the top panel reachable when they stack', async () => {
+      render(
+        <DContextProvider availablePortals={{ example: ParentPortal, second: ExamplePortal }}>
+          <StackedOpener />
+        </DContextProvider>,
+      );
+      fireEvent.click(screen.getByText('Open first'));
+      const parent = await screen.findByText('First portal');
+      expect(parent).not.toHaveAttribute('inert');
+
+      fireEvent.click(screen.getByText('Open second'));
+      await screen.findByText('Second portal');
+      expect(parent).toHaveAttribute('inert');
+
+      // Back to a single panel: the one underneath takes over and comes back.
+      fireEvent.keyDown(window, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByText('Second portal')).not.toBeInTheDocument());
+      expect(parent).not.toHaveAttribute('inert');
     });
   });
 });

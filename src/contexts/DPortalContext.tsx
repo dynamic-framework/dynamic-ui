@@ -16,9 +16,11 @@ import type {
 } from 'react';
 
 import useDisableBodyScrollEffect from '../hooks/useDisableBodyScrollEffect';
+import useInertBackgroundEffect from '../hooks/useInertBackgroundEffect';
 import usePortal from '../hooks/usePortal';
 import useStackState from '../hooks/useStackState';
 import getKeyboardFocusableElements from '../utils/getKeyboardFocusableElements';
+import { allowFocusWithin, inertPanelsBelowTop, releaseInertPanels } from '../utils/inertBackground';
 import { getPortalStack, subscribePortalStack } from './portal/portalStackRegistry';
 
 type PortalComponent<P = any> = FC<PortalProps<P>>;
@@ -99,6 +101,9 @@ export type PortalProps<P = unknown> = {
   payload: P;
 };
 
+/** Wrapper of the stack inside the portal node, so that it can be located. */
+const STACK_CLASS = 'd-portal-stack';
+
 export const DPortalContext = createContext<PortalContextType<any> | undefined>(undefined);
 
 export function DPortalContextProvider<T extends Record<string, unknown>>(
@@ -120,6 +125,29 @@ export function DPortalContextProvider<T extends Record<string, unknown>>(
    */
   const triggers = useRef<Array<HTMLElement | null>>([]);
   useDisableBodyScrollEffect(Boolean(stack.length));
+  useInertBackgroundEffect(stack.length, portalName);
+
+  // Only the top panel stays reachable. It is read from the DOM and not from
+  // the render because the panels are drawn by the component the consumer
+  // registered: there is nowhere here to hang the attribute on them. The top
+  // one is found by id, which `DModal` and `DOffcanvas` take from `name`; a
+  // portal component that does not do the same cannot be identified, and then
+  // no panel is marked at all.
+  //
+  // No dependency list on purpose. The mounted panels change without the stack
+  // changing length — replacing a panel within one event, or the animated
+  // renderer taking over from the static one and remounting them all — and a
+  // stale run here is what leaves the live panel inert.
+  useEffect(() => {
+    const panels = Array.from(
+      document.querySelectorAll<HTMLElement>(`#${portalName} .${STACK_CLASS} > .portal`),
+    );
+    const topName = stack[stack.length - 1]?.name;
+    const top = panels.find((panel) => panel.id === topName) ?? null;
+    inertPanelsBelowTop(portalName, panels, top);
+  });
+
+  useEffect(() => () => releaseInertPanels(portalName), [portalName]);
 
   // The animated stack (framer-motion) is registered by the overlay components
   // when they are imported; until then the static renderer is used.
@@ -174,6 +202,9 @@ export function DPortalContextProvider<T extends Record<string, unknown>>(
       // from something that is no longer there, and focusing a detached
       // element silently moves the focus to `<body>`.
       if (trigger?.isConnected) {
+        // The background is still inert at this point: React has not painted
+        // again yet, and focusing inside an inert subtree does nothing.
+        allowFocusWithin(trigger);
         trigger.focus();
       }
     },
@@ -246,6 +277,7 @@ export function DPortalContextProvider<T extends Record<string, unknown>>(
         // eslint-disable-next-line max-len
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions
         <div
+          className={STACK_CLASS}
           onClick={({ target }) => handleClose(target as Element)}
           onKeyDown={() => {}}
         >

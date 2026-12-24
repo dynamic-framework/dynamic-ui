@@ -18,8 +18,14 @@ jest.mock('./portal/DPortalStack', () => {
   return jest.requireActual<typeof import('./portal/DPortalStack')>('./portal/DPortalStack');
 });
 
-function ExamplePortal() {
-  return <div className="portal">Portal content</div>;
+function ExamplePortal({ name }: { name: string }) {
+  // `id={name}` is what `DModal` and `DOffcanvas` do, and what lets the
+  // provider tell the top panel from the ones below it.
+  return <div className="portal" id={name}>Portal content</div>;
+}
+
+function SecondPortal({ name }: { name: string }) {
+  return <div className="portal" id={name}>Second content</div>;
 }
 
 function Opener() {
@@ -59,22 +65,28 @@ describe('DPortalContextProvider portal stack renderer', () => {
   // replaces the static stack for any case after it.
   it('switches a mounted provider to the animated stack when an overlay is imported', async () => {
     function AnimatedOpener() {
-      const { openPortal, closePortal } = useDPortalContext<{ example: undefined }>();
+      const {
+        openPortal,
+        closePortal,
+      } = useDPortalContext<{ example: undefined; second: undefined }>();
       return (
         <>
           <button type="button" onClick={() => openPortal('example', undefined)}>Open</button>
+          <button type="button" onClick={() => openPortal('second', undefined)}>Open second</button>
           <button type="button" onClick={closePortal}>Close</button>
         </>
       );
     }
 
     render(
-      <DContextProvider availablePortals={{ example: ExamplePortal }}>
+      <DContextProvider availablePortals={{ example: ExamplePortal, second: SecondPortal }}>
         <AnimatedOpener />
       </DContextProvider>,
     );
     fireEvent.click(screen.getByText('Open'));
+    fireEvent.click(screen.getByText('Open second'));
     expect(document.querySelector('#d-portal .backdrop')).toHaveClass('show');
+    expect(document.getElementById('example')).toHaveAttribute('inert');
 
     // Nothing else re-renders the provider here: only the registry
     // subscription can swap the stack of the portal that is already open.
@@ -83,6 +95,10 @@ describe('DPortalContextProvider portal stack renderer', () => {
     });
     expect(mockLoaded).toHaveBeenCalled();
     expect(screen.getByText('Portal content')).toBeInTheDocument();
+    // Swapping the renderer remounts every panel, and the new nodes carry
+    // none of the marks: the one below has to be taken out again.
+    expect(document.getElementById('example')).toHaveAttribute('inert');
+    expect(document.getElementById('second')).not.toHaveAttribute('inert');
     // The animated backdrop fades in through framer-motion instead of `.show`.
     const backdrop = document.querySelector('#d-portal .backdrop');
     expect(backdrop).toBeInTheDocument();
@@ -90,6 +106,7 @@ describe('DPortalContextProvider portal stack renderer', () => {
 
     // AnimatePresence keeps the closed portal mounted until the delayed
     // backdrop exit (~450ms) finishes.
+    fireEvent.click(screen.getByText('Close'));
     fireEvent.click(screen.getByText('Close'));
     expect(screen.getByText('Portal content')).toBeInTheDocument();
     expect(document.querySelector('#d-portal .backdrop')).toBeInTheDocument();
