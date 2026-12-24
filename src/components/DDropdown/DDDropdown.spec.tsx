@@ -76,6 +76,19 @@ describe('<DDropdown />', () => {
     expect(container.querySelector('.dropdown')).toHaveClass('drop-down');
   });
 
+  it('should name the default toggle in the given language', () => {
+    render(<DDropdown actions={baseActions} toggleAriaLabel="Abrir acciones" />);
+
+    expect(screen.getByRole('button', { name: 'Abrir acciones' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Toggle Dropdown')).not.toBeInTheDocument();
+  });
+
+  it('should keep the English name of the toggle without the prop', () => {
+    render(<DDropdown actions={baseActions} />);
+
+    expect(screen.getByRole('button', { name: 'Toggle Dropdown' })).toBeInTheDocument();
+  });
+
   it('should render menu into document.body when asPortal is enabled', () => {
     const { container } = render(
       <DDropdown actions={baseActions} asPortal />,

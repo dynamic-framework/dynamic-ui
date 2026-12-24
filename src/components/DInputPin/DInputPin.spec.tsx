@@ -153,6 +153,43 @@ describe('<DInputPin />', () => {
     });
   });
 
+  describe('Accessible name of each character', () => {
+    it('should name every input with the whole phrase from inputAriaLabel', () => {
+      // The default phrase is "<aria-label> N of M", whose word order is
+      // English; another language needs to compose the whole thing.
+      render(
+        <DInputPin
+          characters={3}
+          inputAriaLabel={(index, total) => `Dígito ${index} de ${total}`}
+        />,
+      );
+
+      const inputs = screen.getAllByRole('textbox');
+      expect(inputs[0]).toHaveAccessibleName('Dígito 1 de 3');
+      expect(inputs[2]).toHaveAccessibleName('Dígito 3 de 3');
+    });
+
+    it('should keep the English phrase without the prop', () => {
+      render(<DInputPin characters={2} />);
+
+      const inputs = screen.getAllByRole('textbox');
+      expect(inputs[0]).toHaveAccessibleName('Pin character number 1 of 2');
+      expect(inputs[1]).toHaveAccessibleName('Pin character number 2 of 2');
+    });
+
+    it('should let inputAriaLabel win over aria-label', () => {
+      render(
+        <DInputPin
+          characters={2}
+          aria-label="Pin character number"
+          inputAriaLabel={(index, total) => `Dígito ${index} de ${total}`}
+        />,
+      );
+
+      expect(screen.getAllByRole('textbox')[0]).toHaveAccessibleName('Dígito 1 de 2');
+    });
+  });
+
   describe('User Interaction', () => {
     it('handles typing and calls onChange with the complete value', async () => {
       const user = userEvent.setup();

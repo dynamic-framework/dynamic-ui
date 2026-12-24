@@ -24,6 +24,7 @@ The dropdown automatically adjusts its position depending on the available space
 | ---------------- | --------------------------------- | ----------- |
 | actions          | \`DropdownAction[]\`              | List of menu actions |
 | dropdownToggle   | \`(props) => ReactNode\`          | Custom toggle renderer or element |
+| toggleAriaLabel  | \`string\`                        | Accessible name of the default toggle, ignored with \`dropdownToggle\` (defaults to \`'Toggle Dropdown'\`) |
 | className        | \`string\`                        | Additional class names for the wrapper |
 | classNameMenu    | \`string\`                        | Additional class names for the dropdown menu |
 | asPortal         | \`boolean\`                       | If true, the dropdown menu is rendered in a portal (default: false) |
@@ -92,6 +93,12 @@ The dropdown automatically adjusts its position depending on the available space
       control: false,
       description: 'Custom element or function to render the dropdown toggle button',
       table: { category: 'Content' },
+    },
+    toggleAriaLabel: {
+      control: 'text',
+      type: 'string',
+      description: 'Accessible name of the default toggle. Ignored with `dropdownToggle`',
+      table: { category: 'Content', defaultValue: { summary: 'Toggle Dropdown' } },
     },
     placement: {
       control: 'select',

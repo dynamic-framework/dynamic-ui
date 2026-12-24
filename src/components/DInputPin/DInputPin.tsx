@@ -53,8 +53,18 @@ type Props =
    * Accessible name given to every character input, suffixed with its position
    * — "Pin character number 2 of 4". Each input is named on its own, which is
    * why `label` never acts as the accessible name here.
+   *
+   * The suffix is written in English, so another language needs
+   * `inputAriaLabel`, which builds the whole phrase.
    */
   'aria-label'?: string;
+  /**
+   * Builds the accessible name of each character input from its 1-based
+   * position and the total, e.g. `(index, total) => t('pin.character',
+   * { index, total })`. It takes precedence over `aria-label`, whose phrase
+   * has a fixed word order that not every language shares.
+   */
+  inputAriaLabel?: (index: number, total: number) => string;
 };
 
 export default function DInputPin(
@@ -76,6 +86,7 @@ export default function DInputPin(
     dataAttributes,
     onChange,
     'aria-label': ariaLabel = 'Pin character number',
+    inputAriaLabel,
   }: Props,
 ) {
   const innerId = useId();
@@ -189,7 +200,9 @@ export default function DInputPin(
             })}
             value={activeInput[index]}
             type={secret ? 'password' : type}
-            aria-label={`${ariaLabel} ${index + 1} of ${characters}`}
+            aria-label={inputAriaLabel
+              ? inputAriaLabel(index + 1, characters)
+              : `${ariaLabel} ${index + 1} of ${characters}`}
             inputMode={innerInputMode}
             id={`pinIndex${index}`}
             name={`pin-${index}`}
