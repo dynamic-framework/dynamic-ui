@@ -18,6 +18,7 @@ import type {
   InputState,
 } from '../interface';
 import { useDContext } from '../../contexts';
+import omitButtonOnlyProps from '../../utils/omitButtonOnlyProps';
 import warnMissingAccessibleName from './warnMissingAccessibleName';
 
 type Props =
@@ -47,7 +48,6 @@ type Props =
 
 export default function DButtonIcon(
   {
-    id,
     icon,
     size,
     iconSize,
@@ -122,13 +122,13 @@ export default function DButtonIcon(
   );
 
   /**
-   * `aria-labelledby` and `title` also name a control, but they travel in `rest`,
-   * which only the button branch spreads — an anchor drops them, so there the
-   * button really is unnamed and the warning still applies.
+   * `aria-labelledby` and `title` also name a control. They travel in `rest`,
+   * which both branches spread, so either one names the button and the link
+   * alike.
    */
   const hasAccessibleName = useMemo(
-    () => !!ariaLabel || (!href && (!!rest['aria-labelledby'] || !!rest.title)),
-    [ariaLabel, href, rest],
+    () => !!ariaLabel || !!rest['aria-labelledby'] || !!rest.title,
+    [ariaLabel, rest],
   );
 
   if (process.env.NODE_ENV !== 'production' && !hasAccessibleName) {
@@ -138,7 +138,6 @@ export default function DButtonIcon(
   if (href) {
     return (
       <a
-        id={id}
         href={href}
         target={target}
         rel={rel}
@@ -146,8 +145,12 @@ export default function DButtonIcon(
         style={style}
         onClick={clickHandler}
         aria-label={ariaLabel}
-        aria-disabled={isDisabled}
         {...dataAttributes}
+        {...omitButtonOnlyProps(rest)}
+        // After the spread: this is not a forwarded prop but the state of the
+        // component itself, which already blocks the click. An
+        // `aria-disabled={false}` from the caller would announce otherwise.
+        aria-disabled={isDisabled}
       >
         {loading
           ? (
@@ -177,7 +180,7 @@ export default function DButtonIcon(
     <button
       className={classNames(generateClasses, className)}
       style={style}
-      disabled={state === 'disabled' || loading}
+      disabled={isDisabled}
       onClick={clickHandler}
       aria-label={ariaLabel}
       {...dataAttributes}

@@ -1,6 +1,7 @@
 /// <reference types="@testing-library/jest-dom" />
 
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import DButtonIcon from './DButtonIcon';
 import { DContextProvider } from '../../contexts';
 
@@ -169,6 +170,143 @@ describe('<DButtonIcon />', () => {
     expect(anchor).toHaveAttribute('href', 'https://example.com');
     expect(anchor).toHaveAttribute('target', '_blank');
     expect(anchor).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('Should forward the global attributes, the aria-* ones and the handlers to the anchor', () => {
+    // Without href these reach the <button> through `rest`; the anchor used
+    // to drop them (#1449).
+    const onFocus = jest.fn();
+
+    const { container } = render(
+      <DButtonIcon
+        icon="X"
+        aria-label="Ver"
+        href="/detalle"
+        id="ver"
+        title="Ver el detalle"
+        tabIndex={-1}
+        aria-describedby="nota"
+        data-testid="ver"
+        onFocus={onFocus}
+      />,
+    );
+
+    const anchor = container.querySelector('a') as HTMLAnchorElement;
+    expect(anchor).toHaveAttribute('id', 'ver');
+    expect(anchor).toHaveAttribute('title', 'Ver el detalle');
+    expect(anchor).toHaveAttribute('tabindex', '-1');
+    expect(anchor).toHaveAttribute('aria-describedby', 'nota');
+    expect(anchor).toHaveAttribute('data-testid', 'ver');
+
+    fireEvent.focus(anchor);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it('Should not forward the button-only attributes to the anchor', () => {
+    const { container } = render(
+      <DButtonIcon
+        icon="X"
+        aria-label="Ver"
+        href="/detalle"
+        form="checkout"
+        formAction="/pagar"
+        formMethod="post"
+        name="accion"
+        value="ver"
+        type="submit"
+      />,
+    );
+
+    const anchor = container.querySelector('a') as HTMLAnchorElement;
+    ['form', 'formaction', 'formmethod', 'name', 'value', 'type'].forEach((attribute) => {
+      expect(anchor).not.toHaveAttribute(attribute);
+    });
+  });
+
+  it('Should apply the id to the button too', () => {
+    // `id` was destructured and only written on the anchor, so the button
+    // lost it (#1448).
+    const { container } = render(
+      <DButtonIcon icon="X" aria-label="Ver" id="ver" />,
+    );
+
+    expect(container.querySelector('button')).toHaveAttribute('id', 'ver');
+  });
+
+  it('Should disable the button with the disabled prop', async () => {
+    // The attribute was computed from `state` and `loading` only, so the
+    // button still took focus and was not announced as disabled (#1448).
+    const user = userEvent.setup();
+
+    render(
+      <>
+        <button type="button">before</button>
+        <DButtonIcon icon="X" aria-label="Cerrar" disabled />
+      </>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Cerrar' });
+    expect(button).toBeDisabled();
+
+    await user.tab();
+    await user.tab();
+    expect(button).not.toHaveFocus();
+  });
+
+  it.each([
+    ['state', { state: 'disabled' as const }],
+    ['loading', { loading: true }],
+  ])('Should keep disabling the button with %s', (_name, props) => {
+    render(<DButtonIcon icon="X" aria-label="Cerrar" {...props} />);
+
+    expect(screen.getByRole('button')).toBeDisabled();
+  });
+
+  it('Should keep the computed anchor attributes while loading', () => {
+    const onClick = jest.fn();
+
+    const { container } = render(
+      <DButtonIcon
+        icon="X"
+        aria-label="Ver"
+        href="/detalle"
+        loading
+        loadingAriaLabel="Cargando"
+        dataAttributes={{ 'data-origin': 'card' }}
+        onClick={onClick}
+      />,
+    );
+
+    const anchor = container.querySelector('a') as HTMLAnchorElement;
+    expect(anchor).toHaveAttribute('aria-label', 'Cargando');
+    expect(anchor).toHaveAttribute('aria-disabled', 'true');
+    expect(anchor).toHaveAttribute('data-origin', 'card');
+
+    fireEvent.click(anchor);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  // The component blocks the click when disabled, so it is the one that gets
+  // to say so: this is its own state, not a prop being forwarded.
+  it('Should keep the computed anchor state over a conflicting value', () => {
+    const onClick = jest.fn();
+
+    const { container } = render(
+      <DButtonIcon
+        icon="X"
+        aria-label="Ver"
+        href="/detalle"
+        disabled
+        aria-disabled={false}
+        onClick={onClick}
+      />,
+    );
+
+    const anchor = container.querySelector('a') as HTMLAnchorElement;
+    expect(anchor).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(anchor);
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('Falls back to context icon configuration when no icon family props are provided', () => {
