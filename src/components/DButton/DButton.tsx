@@ -12,6 +12,7 @@ import classNames from 'classnames';
 
 import DIcon from '../DIcon';
 import { useResponsiveProp, ResponsiveProp } from '../../hooks/useResponsiveProp';
+import omitButtonOnlyProps from '../../utils/omitButtonOnlyProps';
 import { useDContext } from '../../contexts';
 import type {
   BaseProps,
@@ -165,6 +166,7 @@ const DButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, Props>((props,
         aria-disabled={isDisabled}
         onClick={handleClick}
         {...dataAttributes}
+        {...omitButtonOnlyProps(rest)}
       >
         {loading && (
           <span className="btn-loading">
