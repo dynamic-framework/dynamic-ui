@@ -37,6 +37,18 @@ describe('<DInputPin /> a11y', () => {
     expect(results).toHaveNoViolations();
   });
 
+  it('has no violations with two instances on the page', async () => {
+    const { container } = render(
+      <DContextProvider>
+        <DInputPin id="newPin" label="New pin" />
+        <DInputPin id="confirmPin" label="Confirm pin" />
+      </DContextProvider>,
+    );
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
   it('has no violations when disabled', async () => {
     const { container } = render(
       <DContextProvider>
