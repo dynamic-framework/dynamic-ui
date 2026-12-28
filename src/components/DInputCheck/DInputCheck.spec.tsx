@@ -118,7 +118,7 @@ describe('<DInputCheck />', () => {
       expect(input).toHaveClass('form-check-input');
     });
 
-    it('applies className and dataAttributes to the wrapper when the hint brings one', () => {
+    it('keeps className and dataAttributes on the input when the hint comes along', () => {
       const { container } = render(
         <DInputCheck
           type="checkbox"
@@ -129,10 +129,86 @@ describe('<DInputCheck />', () => {
         />,
       );
 
-      const wrapper = container.querySelector('.form-check');
-      expect(wrapper).toHaveClass('mi-clase');
-      expect(wrapper).toHaveAttribute('data-probe', 'x');
-      expect(screen.getByRole('checkbox')).not.toHaveClass('mi-clase');
+      const input = screen.getByRole('checkbox');
+      // The hint is a sibling of the input, not a wrapper around it: the
+      // `form-check` box belongs to the label.
+      expect(container.querySelector('.form-check')).not.toBeInTheDocument();
+      expect(container.querySelector('.mi-clase')).toBe(input);
+      expect(container.querySelector('[data-probe="x"]')).toBe(input);
+      expect(input.nextElementSibling).toHaveClass('form-text');
+    });
+
+    it('keeps the same input when the hint appears and when it goes away', async () => {
+      // Replacing the element would reset the uncontrolled checked state, the
+      // indeterminate flag and the focus of a control the user is operating.
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <DInputCheck type="checkbox" ariaLabel="Seleccionar" defaultChecked />,
+      );
+
+      const input = screen.getByRole('checkbox');
+      await user.click(input);
+      expect(input).not.toBeChecked();
+      expect(input).toHaveFocus();
+
+      rerender(
+        <DInputCheck type="checkbox" ariaLabel="Seleccionar" defaultChecked hint="Máximo tres" />,
+      );
+
+      expect(screen.getByRole('checkbox')).toBe(input);
+      expect(input).not.toBeChecked();
+      expect(input).toHaveFocus();
+
+      rerender(<DInputCheck type="checkbox" ariaLabel="Seleccionar" defaultChecked />);
+
+      expect(screen.getByRole('checkbox')).toBe(input);
+      expect(input).not.toBeChecked();
+      expect(input).toHaveFocus();
+    });
+
+    it('keeps the indeterminate flag when the hint appears and when it goes away', () => {
+      const onChange = jest.fn();
+      const { rerender } = render(
+        <DInputCheck
+          type="checkbox"
+          ariaLabel="Seleccionar"
+          checked={false}
+          onChange={onChange}
+          indeterminate
+        />,
+      );
+
+      const input = screen.getByRole<HTMLInputElement>('checkbox');
+      expect(input.indeterminate).toBe(true);
+
+      rerender(
+        <DInputCheck
+          type="checkbox"
+          ariaLabel="Seleccionar"
+          checked={false}
+          onChange={onChange}
+          indeterminate
+          hint="Máximo tres"
+        />,
+      );
+
+      // The effect that applies it only re-runs when `indeterminate` moves, so
+      // a replaced element would come back without the mixed state.
+      expect(screen.getByRole('checkbox')).toBe(input);
+      expect(input.indeterminate).toBe(true);
+
+      rerender(
+        <DInputCheck
+          type="checkbox"
+          ariaLabel="Seleccionar"
+          checked={false}
+          onChange={onChange}
+          indeterminate
+        />,
+      );
+
+      expect(screen.getByRole('checkbox')).toBe(input);
+      expect(input.indeterminate).toBe(true);
     });
 
     it('does not render a label element', () => {

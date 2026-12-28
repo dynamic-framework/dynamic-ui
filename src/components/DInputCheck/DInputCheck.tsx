@@ -85,12 +85,11 @@ export default function DInputCheck(
   }: Props,
 ) {
   const innerRef = useRef<HTMLInputElement>(null);
-  // Without a label the control is just the input — the table-row usage. The
-  // wrapper only appears when there is something to put around it, so with no
-  // label and no hint `className` and `dataAttributes` go on the input, the
-  // only element left to carry them.
+  // Without a label the control is just the input — the table-row usage — and
+  // the hint, when there is one, follows it as a sibling. The `form-check`
+  // wrapper belongs to the label, so with no label `className` and
+  // `dataAttributes` go on the input, the element that is always there.
   const hasLabel = hasLabelContent(label);
-  const isStandalone = !hasLabel && !hint;
   // See `useControlledState` for why `onChange` takes part in this decision.
   const isControlled = checked !== undefined && onChange !== undefined;
   const innerId = useId();
@@ -154,7 +153,7 @@ export default function DInputCheck(
           'is-valid': valid,
         },
         inputClassName,
-        isStandalone && className,
+        !hasLabel && className,
       )}
       style={style}
       id={id}
@@ -164,7 +163,7 @@ export default function DInputCheck(
       value={value}
       aria-label={ariaLabel}
       {...ariaDescribedby && { 'aria-describedby': ariaDescribedby }}
-      {...isStandalone && dataAttributes}
+      {...!hasLabel && dataAttributes}
       {...props}
     />
   ), [
@@ -183,7 +182,7 @@ export default function DInputCheck(
     value,
     ariaLabel,
     ariaDescribedby,
-    isStandalone,
+    hasLabel,
     className,
     dataAttributes,
     props,
@@ -201,8 +200,28 @@ export default function DInputCheck(
     });
   }
 
-  if (isStandalone) {
-    return inputComponent;
+  const hintComponent = hint
+    ? (
+      <div
+        className="form-text"
+        id={`${id}Hint`}
+      >
+        {hint}
+      </div>
+    )
+    : null;
+
+  // The fragment keeps the input in the same place of the tree whether or not
+  // there is a hint, so adding or removing one does not replace the element
+  // and lose its focus, its uncontrolled checked state and its indeterminate
+  // flag. With no hint it renders the input and nothing else.
+  if (!hasLabel) {
+    return (
+      <>
+        {inputComponent}
+        {hintComponent}
+      </>
+    );
   }
 
   return (
@@ -211,19 +230,10 @@ export default function DInputCheck(
       {...dataAttributes}
     >
       {inputComponent}
-      {hasLabel && (
-        <DFormLabel className="form-check-label" htmlFor={id}>
-          {label}
-        </DFormLabel>
-      )}
-      {hint && (
-        <div
-          className="form-text"
-          id={`${id}Hint`}
-        >
-          {hint}
-        </div>
-      )}
+      <DFormLabel className="form-check-label" htmlFor={id}>
+        {label}
+      </DFormLabel>
+      {hintComponent}
     </div>
   );
 }

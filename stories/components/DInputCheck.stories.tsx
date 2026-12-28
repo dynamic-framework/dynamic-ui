@@ -127,9 +127,9 @@ The box itself is not part of the icon: its fill and border come from \`backgrou
     className: {
       control: 'text',
       type: 'string',
-      description: 'The class name for the wrapper div. Without `label` and without `hint` '
-        + 'there is no wrapper — the control is just the input — so it lands on the input, '
-        + 'next to `inputClassName`. The same goes for `dataAttributes`',
+      description: 'The class name for the wrapper div. The wrapper belongs to the label, so '
+        + 'without `label` it lands on the input instead, next to `inputClassName` — there the '
+        + 'control is the input, with the hint as its sibling. The same goes for `dataAttributes`',
       table: { category: 'Appearance' },
     },
     style: {
