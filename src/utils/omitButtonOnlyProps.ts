@@ -14,6 +14,8 @@ const BUTTON_ONLY_ATTRIBUTES = new Set([
   'formNoValidate',
   'formTarget',
   'name',
+  'popoverTarget',
+  'popoverTargetAction',
   'type',
   'value',
 ]);
