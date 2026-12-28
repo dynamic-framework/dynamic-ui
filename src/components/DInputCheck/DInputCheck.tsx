@@ -85,6 +85,12 @@ export default function DInputCheck(
   }: Props,
 ) {
   const innerRef = useRef<HTMLInputElement>(null);
+  // Without a label the control is just the input — the table-row usage. The
+  // wrapper only appears when there is something to put around it, so with no
+  // label and no hint `className` and `dataAttributes` go on the input, the
+  // only element left to carry them.
+  const hasLabel = hasLabelContent(label);
+  const isStandalone = !hasLabel && !hint;
   // See `useControlledState` for why `onChange` takes part in this decision.
   const isControlled = checked !== undefined && onChange !== undefined;
   const innerId = useId();
@@ -148,6 +154,7 @@ export default function DInputCheck(
           'is-valid': valid,
         },
         inputClassName,
+        isStandalone && className,
       )}
       style={style}
       id={id}
@@ -157,6 +164,7 @@ export default function DInputCheck(
       value={value}
       aria-label={ariaLabel}
       {...ariaDescribedby && { 'aria-describedby': ariaDescribedby }}
+      {...isStandalone && dataAttributes}
       {...props}
     />
   ), [
@@ -175,6 +183,9 @@ export default function DInputCheck(
     value,
     ariaLabel,
     ariaDescribedby,
+    isStandalone,
+    className,
+    dataAttributes,
     props,
   ]);
 
@@ -190,7 +201,7 @@ export default function DInputCheck(
     });
   }
 
-  if (!hasLabelContent(label)) {
+  if (isStandalone) {
     return inputComponent;
   }
 
@@ -200,9 +211,11 @@ export default function DInputCheck(
       {...dataAttributes}
     >
       {inputComponent}
-      <DFormLabel className="form-check-label" htmlFor={id}>
-        {label}
-      </DFormLabel>
+      {hasLabel && (
+        <DFormLabel className="form-check-label" htmlFor={id}>
+          {label}
+        </DFormLabel>
+      )}
       {hint && (
         <div
           className="form-text"

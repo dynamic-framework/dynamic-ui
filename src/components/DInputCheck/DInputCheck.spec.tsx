@@ -80,6 +80,71 @@ describe('<DInputCheck />', () => {
     expect(screen.getByText('You must accept')).toBeInTheDocument();
   });
 
+  describe('without a label', () => {
+    it('shows the hint and uses it as the description of the control', () => {
+      render(
+        <DInputCheck type="checkbox" ariaLabel="Seleccionar" hint="Máximo tres" />,
+      );
+
+      const input = screen.getByRole('checkbox');
+      expect(screen.getByText('Máximo tres')).toBeInTheDocument();
+      expect(input).toHaveAccessibleDescription('Máximo tres');
+    });
+
+    it('renders only the input when there is no hint either', () => {
+      // The table-row usage: a wrapper here would change the layout of
+      // everyone already rendering the control on its own.
+      const { container } = render(
+        <DInputCheck type="checkbox" ariaLabel="Seleccionar" />,
+      );
+
+      expect(container.firstElementChild).toBe(screen.getByRole('checkbox'));
+      expect(container.querySelector('.form-check')).not.toBeInTheDocument();
+    });
+
+    it('applies className and dataAttributes to the input when it stands alone', () => {
+      const { container } = render(
+        <DInputCheck
+          type="checkbox"
+          ariaLabel="Seleccionar"
+          className="mi-clase"
+          dataAttributes={{ 'data-probe': 'x' }}
+        />,
+      );
+
+      const input = screen.getByRole('checkbox');
+      expect(container.querySelector('.mi-clase')).toBe(input);
+      expect(container.querySelector('[data-probe="x"]')).toBe(input);
+      expect(input).toHaveClass('form-check-input');
+    });
+
+    it('applies className and dataAttributes to the wrapper when the hint brings one', () => {
+      const { container } = render(
+        <DInputCheck
+          type="checkbox"
+          ariaLabel="Seleccionar"
+          hint="Máximo tres"
+          className="mi-clase"
+          dataAttributes={{ 'data-probe': 'x' }}
+        />,
+      );
+
+      const wrapper = container.querySelector('.form-check');
+      expect(wrapper).toHaveClass('mi-clase');
+      expect(wrapper).toHaveAttribute('data-probe', 'x');
+      expect(screen.getByRole('checkbox')).not.toHaveClass('mi-clase');
+    });
+
+    it('does not render a label element', () => {
+      const { container } = render(
+        <DInputCheck type="checkbox" ariaLabel="Seleccionar" hint="Máximo tres" />,
+      );
+
+      expect(container.querySelector('label')).not.toBeInTheDocument();
+      expect(screen.getByRole('checkbox')).toHaveAccessibleName('Seleccionar');
+    });
+  });
+
   it('handles checked prop', () => {
     render(
       <DInputCheck
