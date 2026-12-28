@@ -46,6 +46,12 @@ function formatValue(value: number | undefined, currencyOptions: Options) {
  * update (a timer, awaiting a request) makes the hook see a stale `value` in
  * between: the field can flash the previous amount and a clamp can be
  * reported again when the deferred value arrives.
+ *
+ * A consumer that only listens to `onChange` can leave `value` out: while it
+ * has never been given, the field is uncontrolled and the typed number is the
+ * source of truth, so it survives blur and is formatted like any other amount.
+ * Once `value` arrives the field is controlled from then on, so a controlled
+ * field that goes back to `undefined` is still cleared.
  */
 export default function useInputCurrency(
   currencyOptions: Options,
@@ -90,6 +96,13 @@ export default function useInputCurrency(
   const [innerType, setInnerType] = useState('text');
   const [innerNumber, setInnerNumber] = useState<number | undefined>(() => clampValue(value));
 
+  // `value` only owns the field once it has been given: until then nothing
+  // would be left to show after blur, so the typed number stays. Sticky, so a
+  // controlled field whose value goes back to `undefined` is still cleared.
+  const isControlledRef = useRef(value !== undefined);
+  isControlledRef.current = isControlledRef.current || value !== undefined;
+  const isControlled = isControlledRef.current;
+
   const handleOnFocus = useCallback((event: FocusEvent<HTMLInputElement>) => {
     event.stopPropagation();
     setInnerType('number');
@@ -107,12 +120,15 @@ export default function useInputCurrency(
       // Recorded before notifying, so the sync effect that runs when editing
       // ends doesn't report the same clamp again while `value` still holds the
       // typed number.
-      lastReportedClampRef.current = { from: value, to: clampedNumber };
+      lastReportedClampRef.current = {
+        from: isControlled ? value : innerNumber,
+        to: clampedNumber,
+      };
       onChange?.(clampedNumber);
     }
 
     onBlur?.(event);
-  }, [onBlur, innerNumber, clampValue, onChange, value]);
+  }, [onBlur, innerNumber, clampValue, onChange, value, isControlled]);
 
   const handleOnChange = useCallback((newValue?: string) => {
     const newNumber = (newValue === undefined || newValue === '') ? undefined : Number(newValue);
@@ -125,21 +141,23 @@ export default function useInputCurrency(
 
   const isEditing = innerType === 'number';
 
-  // Keep the inner value in sync with `value` and the bounds. While the user
-  // is typing, the consumer echoes the typed number back through `value`, so
-  // it is taken as is; otherwise it is clamped, and a clamp that changes it is
-  // reported through `onChange`.
+  // Keep the inner value in sync with the amount it comes from and the bounds.
+  // While the user is typing, the consumer echoes the typed number back
+  // through `value`, so it is taken as is; otherwise it is clamped, and a
+  // clamp that changes it is reported through `onChange`. Uncontrolled, the
+  // inner number is that source, so only the bounds can change it.
   useEffect(() => {
-    const nextNumber = isEditing ? value : clampValue(value);
+    const sourceNumber = isControlled ? value : innerNumber;
+    const nextNumber = isEditing ? sourceNumber : clampValue(sourceNumber);
 
     if (nextNumber !== innerNumber) {
       setInnerNumber(nextNumber);
     }
 
-    if (nextNumber !== value) {
+    if (nextNumber !== sourceNumber) {
       const last = lastReportedClampRef.current;
-      if (!last || last.from !== value || last.to !== nextNumber) {
-        lastReportedClampRef.current = { from: value, to: nextNumber };
+      if (!last || last.from !== sourceNumber || last.to !== nextNumber) {
+        lastReportedClampRef.current = { from: sourceNumber, to: nextNumber };
         onChangeRef.current?.(nextNumber);
       }
     } else {
@@ -148,7 +166,7 @@ export default function useInputCurrency(
   // `innerNumber` is read, not tracked: the effect reacts to the consumer's
   // value and to the bounds, not to its own updates.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, clampValue, isEditing]);
+  }, [value, clampValue, isEditing, isControlled]);
 
   // Derived, not stored: the formatted text always matches the current number
   // and options, even when both change in the same render. It depends on the
