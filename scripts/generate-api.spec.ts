@@ -190,7 +190,8 @@ describe('generate-api', () => {
 
   test('children solo aparece en componentes que lo leen', () => {
     expect(api.components.DButton.props).toHaveProperty('children');
-    expect(api.components.DOtp.props).not.toHaveProperty('children');
+    // #1441: DOtp los dibuja al final del área de contenido.
+    expect(api.components.DOtp.props).toHaveProperty('children');
     expect(api.components.DDatePicker.props).not.toHaveProperty('children');
     // Lo desestructura para apartarlo y renderiza el emoji.
     expect(api.components.DSelectSingleValueEmoji.props).not.toHaveProperty('children');
