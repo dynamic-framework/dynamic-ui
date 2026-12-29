@@ -18,6 +18,7 @@ export interface UseConfirmModalConfig {
   onConfirm: () => void | Promise<void>;
   onClose?: () => void;
   critical?: CriticalConfirmConfig;
+  staticBackdrop?: boolean;
 }
 
 /**
@@ -27,6 +28,7 @@ export type ConfirmModalEntry = UseConfirmModalConfig & {
   id: string;
   onConfirmAction: () => Promise<void>;
   onCloseAction: () => void;
+  onDismissAction?: () => void;
   /**
    * Which opening of this modal the entry belongs to. The id stays the same
    * across openings, so without this a modal reopened before its exit animation

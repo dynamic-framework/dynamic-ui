@@ -42,6 +42,7 @@ Follow the [Setup guide](#setup-apptsx) below to wrap your application.
 | `onConfirm` | `() => void \| Promise<void>` | ✅ | — | Async-safe callback executed when the user confirms. The modal stays open (with a loading state) until the promise resolves. |
 | `onClose` | `() => void` | | — | Called after the modal closes via the cancel button or the X icon. |
 | `critical` | `CriticalConfirmConfig` | | — | Enables a critical confirmation mode that requires the user to type a specific code before confirming. |
+| `staticBackdrop` | `boolean` | | the value of the container | Whether a click outside the dialog leaves it open, the same meaning the prop has in `DModal` and `DOffcanvas`. Overrides the container for this confirmation. |
 
 ### `ConfirmModalColor`
 
@@ -94,6 +95,29 @@ export function App() {
 While a confirmation modal is open the body scroll is locked, the same way the
 portal stack does it for `DModal`. Pass `lockScroll={false}` to the container to
 opt out of it.
+
+A click outside the dialog leaves it open: a confirmation asks for an explicit
+decision, and with `critical` a stray click would throw away the code the user
+typed. Pass `staticBackdrop={false}` to the container to dismiss on a click
+outside across the application, and `staticBackdrop` in the configuration of a
+single `useConfirmModal` to decide it for that confirmation, in either
+direction. A click outside never interrupts an `onConfirm` that is already
+running.
+
+<Source
+  code={`// every confirmation of the application closes on a click outside
+<DConfirmModalContainer nodeId="d-portal" staticBackdrop={false} />
+
+// ...except this one, which keeps asking for a decision
+const confirm = useConfirmModal({
+  title: 'Delete account',
+  critical: { code: 'DELETE ACCOUNT' },
+  staticBackdrop: true,
+  onConfirm: async () => { await deleteAccount(); },
+});`}
+  language="tsx"
+  dark
+/>
 
 Under `prefers-reduced-motion: reduce` the modal opens and closes at once,
 with no animation to wait for and no setup on your side.

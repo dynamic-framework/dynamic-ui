@@ -32,7 +32,11 @@ const buildEntry = (overrides: Partial<ConfirmModalEntry> = {}): ConfirmModalEnt
   ...overrides,
 });
 
-const renderContainer = (store: ConfirmModalStore, lockScroll?: boolean) => {
+const renderContainer = (
+  store: ConfirmModalStore,
+  lockScroll?: boolean,
+  staticBackdrop?: boolean,
+) => {
   const portalNode = document.createElement('div');
   portalNode.id = NODE_ID;
   document.body.appendChild(portalNode);
@@ -41,7 +45,11 @@ const renderContainer = (store: ConfirmModalStore, lockScroll?: boolean) => {
     <ConfirmModalStoreContext.Provider value={store}>
       {/* Stands in for the page behind, which the focus must not reach. */}
       <button type="button">Delete item</button>
-      <DConfirmModalContainer nodeId={NODE_ID} lockScroll={lockScroll} />
+      <DConfirmModalContainer
+        nodeId={NODE_ID}
+        lockScroll={lockScroll}
+        staticBackdrop={staticBackdrop}
+      />
     </ConfirmModalStoreContext.Provider>,
   );
 };
@@ -149,6 +157,135 @@ describe('<DConfirmModalContainer />', () => {
       await user.tab();
 
       expect(close).toHaveFocus();
+    });
+  });
+  // Clicking outside did nothing, but only because the dialog sits one
+  // z-index above its own backdrop and swallowed every click. The dismissal
+  // is now a decision of the component.
+  describe('dismissal by clicking outside', () => {
+    const openOne = (
+      store: ConfirmModalStore,
+      { containerStaticBackdrop, entryStaticBackdrop }: {
+        containerStaticBackdrop?: boolean;
+        entryStaticBackdrop?: boolean;
+      } = {},
+    ) => {
+      renderContainer(store, undefined, containerStaticBackdrop);
+      const onDismissAction = jest.fn();
+      act(() => {
+        store.push(buildEntry({
+          onDismissAction,
+          ...entryStaticBackdrop !== undefined && { staticBackdrop: entryStaticBackdrop },
+        }));
+      });
+      return { onDismissAction };
+    };
+
+    const layer = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) throw new Error(`No element matched ${selector}`);
+      return element as HTMLElement;
+    };
+
+    it('should keep the dialog open without passing anything', async () => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      const { onDismissAction } = openOne(store);
+
+      await user.click(layer('.backdrop'));
+      await user.click(layer('.modal'));
+
+      expect(onDismissAction).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('should close with staticBackdrop false on the container', async () => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      const { onDismissAction } = openOne(store, { containerStaticBackdrop: false });
+
+      await user.click(layer('.backdrop'));
+
+      expect(onDismissAction).toHaveBeenCalledTimes(1);
+    });
+
+    it('should let the entry turn the dismissal on over a static container', async () => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      const { onDismissAction } = openOne(store, {
+        containerStaticBackdrop: true,
+        entryStaticBackdrop: false,
+      });
+
+      await user.click(layer('.backdrop'));
+
+      expect(onDismissAction).toHaveBeenCalledTimes(1);
+    });
+
+    it('should let the entry turn the dismissal off over a non-static container', async () => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      const { onDismissAction } = openOne(store, {
+        containerStaticBackdrop: false,
+        entryStaticBackdrop: true,
+      });
+
+      await user.click(layer('.backdrop'));
+
+      expect(onDismissAction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the backdrop', '.backdrop'],
+      ['the modal layer above it', '.modal'],
+    ])('should dismiss from %s, whichever the z-index puts on top', async (_name, selector) => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      const { onDismissAction } = openOne(store, { containerStaticBackdrop: false });
+
+      await user.click(layer(selector));
+
+      expect(onDismissAction).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['the dialog box', '.modal-dialog'],
+      ['the content', '.modal-content'],
+      ['the body', '.d-confirm-modal-body'],
+    ])('should not dismiss from inside: %s', async (_name, selector) => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      const { onDismissAction } = openOne(store, { containerStaticBackdrop: false });
+
+      await user.click(layer(selector));
+
+      expect(onDismissAction).not.toHaveBeenCalled();
+    });
+
+    it('should fall back to onCloseAction for an entry pushed without onDismissAction', async () => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      renderContainer(store, undefined, false);
+      const onCloseAction = jest.fn();
+      act(() => {
+        store.push(buildEntry({ onCloseAction }));
+      });
+
+      await user.click(layer('.backdrop'));
+
+      expect(onCloseAction).toHaveBeenCalledTimes(1);
+    });
+
+    it('should write the resolved value on the dialog, which says what it does', () => {
+      const store = createConfirmModalStore();
+      openOne(store, { containerStaticBackdrop: false });
+
+      expect(screen.getByRole('dialog')).not.toHaveAttribute('data-bs-backdrop');
+
+      const other = createConfirmModalStore();
+      openOne(other);
+
+      expect(screen.getAllByRole('dialog')[1]).toHaveAttribute('data-bs-backdrop', 'static');
     });
   });
 });

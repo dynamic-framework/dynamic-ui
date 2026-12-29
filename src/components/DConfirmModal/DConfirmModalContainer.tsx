@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
@@ -14,6 +14,7 @@ type Props = {
   /** ID of the DOM element (portal node) to render the confirm modal into. */
   nodeId: string;
   lockScroll?: boolean;
+  staticBackdrop?: boolean;
 };
 
 /**
@@ -30,7 +31,13 @@ type Props = {
  *   <DConfirmModalContainer nodeId="d-portal" />
  * </DContextProvider>
  */
-export default function DConfirmModalContainer({ nodeId, lockScroll = true }: Props) {
+export default function DConfirmModalContainer(
+  {
+    nodeId,
+    lockScroll = true,
+    staticBackdrop = true,
+  }: Props,
+) {
   const shouldReduceMotion = useReducedMotion();
   const store = useConfirmModalStore();
   const [entries, setEntries] = useState<ConfirmModalEntry[]>([]);
@@ -118,6 +125,35 @@ export default function DConfirmModalContainer({ nodeId, lockScroll = true }: Pr
     };
   }, [entries]);
 
+  /**
+   * Dismissal by clicking outside, which is off by default.
+   *
+   * The handler sits on the wrapper of the entry, not on the backdrop: the
+   * dialog is a full-screen `position: fixed` layer of its own, so which of
+   * the two gets the click depends on their z-index order. Reading the target
+   * instead — the backdrop or the `.modal` layer, never anything inside the
+   * dialog — keeps the semantics in the component and out of the stylesheet.
+   *
+   * It is the same rule the portal stack applies in `DPortalContext`.
+   */
+  const handleOutsideClick = useCallback((
+    entry: ConfirmModalEntry,
+    event: React.MouseEvent<HTMLDivElement>,
+  ) => {
+    if (entry.staticBackdrop ?? staticBackdrop) {
+      return;
+    }
+    const target = event.target as HTMLElement;
+    const isOutside = target.classList.contains('backdrop')
+      || target.classList.contains('modal');
+    if (!isOutside) {
+      return;
+    }
+    // `onDismissAction` is what ignores the click while `onConfirm` runs; an
+    // entry pushed to the store by hand may not carry it.
+    (entry.onDismissAction ?? entry.onCloseAction)();
+  }, [staticBackdrop]);
+
   const portalNode = document.getElementById(nodeId);
 
   if (!portalNode) {
@@ -127,8 +163,10 @@ export default function DConfirmModalContainer({ nodeId, lockScroll = true }: Pr
   return createPortal(
     <AnimatePresence>
       {entries.map((entry) => (
+        // eslint-disable-next-line jsx-a11y/no-static-element-interactions
         <motion.div
           key={entry.id}
+          onClick={(event) => handleOutsideClick(entry, event)}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           // `pointerEvents` is not animated, it lands as soon as the exit
@@ -147,17 +185,21 @@ export default function DConfirmModalContainer({ nodeId, lockScroll = true }: Pr
             ? { duration: 0 }
             : { duration: 0.15, ease: 'linear' }}
         >
-          <div
-            className="backdrop backdrop-confirm-modal"
-            onClick={entry.onCloseAction}
-            role="presentation"
-          />
+          {/*
+            No handler of its own: the click is read on the wrapper, which
+            sees it whichever of the two layers the z-index order puts on top.
+          */}
+          <div className="backdrop backdrop-confirm-modal" />
           {/*
             Keyed by opening and not by id: reopening before the exit ends
             reuses the wrapper, which is what cancels the animation, but the
             dialog itself has to come back blank.
           */}
-          <DConfirmModalUI key={entry.sequence ?? 0} entry={entry} />
+          <DConfirmModalUI
+            key={entry.sequence ?? 0}
+            entry={entry}
+            staticBackdrop={entry.staticBackdrop ?? staticBackdrop}
+          />
         </motion.div>
       ))}
     </AnimatePresence>,
