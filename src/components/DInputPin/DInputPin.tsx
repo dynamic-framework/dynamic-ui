@@ -30,6 +30,11 @@ type Props =
 & BaseProps
 & FamilyIconProps
 & {
+  /**
+   * Id of the group. Each character input derives its own id from it, as
+   * `${id}PinIndex${index}`, and the label points at the first one. Generated
+   * when it is not given, so two instances never share an id.
+   */
   id?: string;
   /**
    * Visible label of the group. Each character input carries its own
@@ -80,6 +85,9 @@ export default function DInputPin(
 ) {
   const innerId = useId();
   const id = useMemo(() => idProp || innerId, [idProp, innerId]);
+  // Every character input is identified from the group's own id, so two groups
+  // on the same page never share one and each label points at its own field.
+  const characterId = useCallback((index: number) => `${id}PinIndex${index}`, [id]);
   const [pattern, setPattern] = useState<string>('');
   const [activeInput, setActiveInput] = useState(Array.from<string>({ length: characters }).fill(''));
   const isInputNum = useMemo(() => type === 'number' || type === 'tel', [type]);
@@ -171,7 +179,7 @@ export default function DInputPin(
       {...dataAttributes}
     >
       {hasLabelContent(label) && (
-        <DFormLabel htmlFor="pinIndex0">
+        <DFormLabel htmlFor={characterId(0)}>
           {label}
         </DFormLabel>
       )}
@@ -191,7 +199,7 @@ export default function DInputPin(
             type={secret ? 'password' : type}
             aria-label={`${ariaLabel} ${index + 1} of ${characters}`}
             inputMode={innerInputMode}
-            id={`pinIndex${index}`}
+            id={characterId(index)}
             name={`pin-${index}`}
             maxLength={1}
             onInput={(event) => nextInput(event, index)}
