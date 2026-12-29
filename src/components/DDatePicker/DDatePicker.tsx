@@ -81,14 +81,17 @@ export default function DDatePicker(
     inputActionAriaLabel = 'open calendar',
     inputId,
     timeId = 'input-time',
-    timeInputLabel,
     minYearSelect,
     maxYearSelect,
     iconHeaderSize,
+    iconHeaderPrev,
+    iconHeaderNext,
     iconMaterialStyle,
     iconInput,
     headerPrevMonthAriaLabel,
     headerNextMonthAriaLabel,
+    headerButtonVariant,
+    headerButtonColor,
     invalid = false,
     valid = false,
     renderCustomHeader: renderCustomHeaderProp,
@@ -135,7 +138,11 @@ export default function DDatePicker(
       monthsShown={props.monthsShown}
       prevMonthAriaLabel={headerPrevMonthAriaLabel}
       nextMonthAriaLabel={headerNextMonthAriaLabel}
+      iconPrev={iconHeaderPrev}
+      iconNext={iconHeaderNext}
       iconSize={iconHeaderSize}
+      variant={headerButtonVariant}
+      color={headerButtonColor}
       minYearSelect={minYearSelect}
       maxYearSelect={maxYearSelect}
       pickerType={pickerType}
@@ -146,6 +153,10 @@ export default function DDatePicker(
   ), [
     headerPrevMonthAriaLabel,
     headerNextMonthAriaLabel,
+    headerButtonVariant,
+    headerButtonColor,
+    iconHeaderPrev,
+    iconHeaderNext,
     iconHeaderSize,
     minYearSelect,
     maxYearSelect,

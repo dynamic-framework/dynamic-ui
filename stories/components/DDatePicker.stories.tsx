@@ -117,7 +117,24 @@ const meta = {
     headerButtonColor: {
       control: 'text',
       type: 'string',
+      description: 'Color of the header buttons, as in any other button.',
       table: { category: 'Appearance' },
+    },
+    headerButtonVariant: {
+      control: 'select',
+      type: 'string',
+      options: ['solid', 'outline', 'link', 'soft'],
+      description: 'Variant of the header buttons. They are links by default.',
+      table: {
+        defaultValue: { summary: 'link' },
+        category: 'Appearance',
+      },
+    },
+    timeInputLabel: {
+      control: 'text',
+      type: 'string',
+      description: 'Text shown next to the time field, with `showTimeInput`.',
+      table: { category: 'Content' },
     },
     inputId: {
       control: 'text',
@@ -383,8 +400,8 @@ export const Default: Story = {
     dateFormat: 'dd/MM/yyyy',
     inline: false,
     iconInput: 'Calendar',
-    iconHeaderPrev: 'chevron-left',
-    iconHeaderNext: 'chevron-right',
+    iconHeaderPrev: 'ChevronLeft',
+    iconHeaderNext: 'ChevronRight',
     showHeaderSelectors: false,
     monthsShown: 1,
     style: {},
@@ -412,8 +429,8 @@ export const WithSelector: Story = {
     dateFormat: 'dd/MM/yyyy',
     inline: false,
     iconInput: 'Calendar',
-    iconHeaderPrev: 'chevron-left',
-    iconHeaderNext: 'chevron-right',
+    iconHeaderPrev: 'ChevronLeft',
+    iconHeaderNext: 'ChevronRight',
   },
 };
 
@@ -424,8 +441,8 @@ export const Weeks: Story = {
     dateFormat: 'dd/MM/yyyy',
     inline: true,
     iconInput: 'Calendar',
-    iconHeaderPrev: 'chevron-left',
-    iconHeaderNext: 'chevron-right',
+    iconHeaderPrev: 'ChevronLeft',
+    iconHeaderNext: 'ChevronRight',
     showWeekNumbers: true,
     showWeekPicker: true,
   },
@@ -483,8 +500,8 @@ export const InputValidState: Story = {
     inputHint: 'This is a valid date',
     inline: false,
     iconInput: 'Calendar',
-    iconHeaderPrev: 'chevron-left',
-    iconHeaderNext: 'chevron-right',
+    iconHeaderPrev: 'ChevronLeft',
+    iconHeaderNext: 'ChevronRight',
   },
 };
 
@@ -497,8 +514,8 @@ export const InputInvalidState: Story = {
     inputHint: 'This is an invalid date',
     inline: false,
     iconInput: 'Calendar',
-    iconHeaderPrev: 'chevron-left',
-    iconHeaderNext: 'chevron-right',
+    iconHeaderPrev: 'ChevronLeft',
+    iconHeaderNext: 'ChevronRight',
   },
 };
 
