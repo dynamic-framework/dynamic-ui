@@ -31,6 +31,24 @@ The Bootstrap documentation provides details on the default [Input Form CSS Vari
 | --${PREFIX_BS}form-text-gap                             | .form-text    | css length unit | Space between hint elements |
 | --${PREFIX_BS}form-text-color                           | :root         | css color unit  | Hint color                  |
 | --${PREFIX_BS}form-control-text-align                   | .form-control | css text align  | Input text align            |
+
+## Ids of the character inputs
+
+The group takes the \`id\` prop — or a generated one when it is not given — and each
+character input is identified from it as \`\${id}PinIndex\${index}\`, so two pins on the
+same page never share an id and each label activates its own first character.
+
+\`\`\`jsx
+<DInputPin id="newPin" label="New pin" />
+// group id="newPin", inputs id="newPinPinIndex0" … "newPinPinIndex3",
+// label for="newPinPinIndex0"
+\`\`\`
+
+> **Changed in 2.14.0.** The character inputs used the fixed ids \`pinIndex0\`,
+> \`pinIndex1\` and so on, shared by every instance on the page. A selector such as
+> \`#pinIndex0\` has to become \`#\${id}PinIndex0\` — and the \`id\` prop, which until now
+> only reached the group, is the way to keep it stable. The \`name\` of each input
+> (\`pin-0\`, \`pin-1\`, …) is unchanged.
         `,
       },
     },
@@ -39,7 +57,7 @@ The Bootstrap documentation provides details on the default [Input Form CSS Vari
     id: {
       control: 'text',
       type: 'string',
-      description: 'The id of the input',
+      description: 'The id of the group. Each character input derives its own id from it, as `<id>PinIndex<index>` — for id="newPin", `newPinPinIndex0`. Generated when it is not given, so two instances never share an id.',
       table: { category: 'HTML Attributes' },
     },
     className: {
@@ -178,6 +196,29 @@ export const WithoutLabel: Story = {
     secret: false,
     invalid: false,
     valid: false,
+  },
+};
+
+export const TwoInstances: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'Each instance identifies its character inputs from its own id, so the labels activate the pin they belong to. Giving every instance an `id` keeps those ids stable across renders; without it they are generated.',
+      },
+    },
+  },
+  render: function Render(args) {
+    return (
+      <div className="d-flex flex-column gap-4">
+        <DInputPin {...args} id="newPin" label="New pin" />
+        <DInputPin {...args} id="confirmPin" label="Confirm pin" />
+      </div>
+    );
+  },
+  args: {
+    characters: 4,
+    type: 'text',
+    secret: true,
   },
 };
 

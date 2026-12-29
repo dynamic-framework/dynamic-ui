@@ -134,6 +134,8 @@ const meta = {
     inputId: {
       control: 'text',
       type: 'string',
+      description: 'Id of the date field. It wins over `id`, which `react-datepicker` writes on '
+        + 'the same input. Without it the field takes a generated id',
       table: { category: 'HTML Attributes' },
     },
     timeId: {

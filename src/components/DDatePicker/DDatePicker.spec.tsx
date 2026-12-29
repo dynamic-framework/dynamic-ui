@@ -22,6 +22,81 @@ it('should render datepicker', () => {
   expect(icon?.querySelector('svg')).toBeInTheDocument();
 });
 
+describe('<DDatePicker /> field props', () => {
+  it('should apply inputId to the field', () => {
+    render(<DDatePicker inputLabel="Fecha" inputId="fecha" onChange={jest.fn()} />);
+
+    expect(screen.getByRole('textbox')).toHaveAttribute('id', 'fecha');
+  });
+
+  it('should describe the field with inputHint', () => {
+    render(<DDatePicker inputLabel="Fecha" inputHint="Día hábil" onChange={jest.fn()} />);
+
+    // DInput also references its icon wrapper, which adds no text of its own.
+    expect(screen.getByRole('textbox'))
+      .toHaveAccessibleDescription(expect.stringContaining('Día hábil'));
+  });
+
+  it('should expose invalid on the field', () => {
+    render(<DDatePicker inputLabel="Fecha" invalid onChange={jest.fn()} />);
+
+    expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('should keep the label tied to the field', () => {
+    render(<DDatePicker inputLabel="Fecha" inputId="fecha" onChange={jest.fn()} />);
+
+    expect(screen.getByLabelText('Fecha')).toBe(screen.getByRole('textbox'));
+  });
+
+  it('should give two pickers without inputId different field ids', () => {
+    render(
+      <>
+        <DDatePicker inputLabel="Desde" onChange={jest.fn()} />
+        <DDatePicker inputLabel="Hasta" onChange={jest.fn()} />
+      </>,
+    );
+
+    const [from, to] = screen.getAllByRole('textbox');
+    expect(from.id).toBeTruthy();
+    expect(to.id).toBeTruthy();
+    expect(from.id).not.toBe(to.id);
+  });
+
+  it('should let inputId win over the id of react-datepicker', () => {
+    // Both end up on the same input, so the specific one decides.
+    render(
+      <DDatePicker inputLabel="Fecha" id="del-picker" inputId="fecha" onChange={jest.fn()} />,
+    );
+
+    expect(screen.getByRole('textbox')).toHaveAttribute('id', 'fecha');
+  });
+
+  it('should keep applying the id of react-datepicker without inputId', () => {
+    render(<DDatePicker inputLabel="Fecha" id="del-picker" onChange={jest.fn()} />);
+
+    expect(screen.getByRole('textbox')).toHaveAttribute('id', 'del-picker');
+  });
+
+  it('should keep ariaDescribedBy and ariaInvalid working', () => {
+    render(
+      <>
+        <span id="nota">Formato dd/mm/aaaa</span>
+        <DDatePicker
+          inputLabel="Fecha"
+          ariaDescribedBy="nota"
+          ariaInvalid="true"
+          onChange={jest.fn()}
+        />
+      </>,
+    );
+
+    const field = screen.getByRole('textbox');
+    expect(field).toHaveAttribute('aria-describedby', 'nota');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+  });
+});
+
 describe('<DDatePicker /> header aria labels', () => {
   it('should name the year buttons in the given language', () => {
     render(

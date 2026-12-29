@@ -35,6 +35,23 @@ describe('<DDatePicker /> a11y', () => {
     expect(results).toHaveNoViolations();
   });
 
+  it('should have no violations with an id, a hint and the invalid state on the field', async () => {
+    const { container } = render(
+      <DDatePicker
+        onChange={jest.fn()}
+        inputId="datepicker-field"
+        inputLabel="Start date"
+        inputHint="Working days only"
+        invalid
+      />,
+    );
+
+    // The hint and the invalid state now reach the field, so the references
+    // they add have to resolve.
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
   it('should have no violations when invalid', async () => {
     const props = {
       onChange: jest.fn(),

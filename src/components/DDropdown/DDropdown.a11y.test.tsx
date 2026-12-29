@@ -1,6 +1,6 @@
 /// <reference types="@testing-library/jest-dom" />
 
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ComponentProps } from 'react';
 import axe from '../../../tests/a11y/axeHelper';
 import DDropdown from '.';
@@ -52,12 +52,40 @@ describe('<DDropdown /> a11y', () => {
     expect(results).toHaveNoViolations();
   });
 
+  it('should have no violations with the menu open', async () => {
+    const { container } = render(
+      <DDropdown
+        actions={[
+          ...baseActions,
+          { label: 'Disabled Action', disabled: true },
+        ]}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText('Toggle Dropdown'));
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
   it('should have no violations when rendered as a portal', async () => {
     const { container } = render(
       <DDropdown actions={baseActions} asPortal />,
     );
 
     const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  it('should have no violations with the portal menu open', async () => {
+    render(
+      <DDropdown actions={baseActions} asPortal />,
+    );
+
+    fireEvent.click(screen.getByLabelText('Toggle Dropdown'));
+
+    // The menu is rendered at the end of <body>, outside the container.
+    const results = await axe(screen.getByRole('menu'));
     expect(results).toHaveNoViolations();
   });
 });
