@@ -1,6 +1,6 @@
 /// <reference types="@testing-library/jest-dom" />
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   act,
   render,
@@ -670,6 +670,142 @@ describe('<DOffcanvas />', () => {
         await expect(user.tab({ shift: true })).resolves.toBeUndefined();
         expect(dialog).toHaveFocus();
       });
+    });
+  });
+
+  // #1416 — el diálogo declaraba `aria-labelledby` siempre: sin header ese id
+  // no existía y con un header sin título apuntaba a un contenedor vacío, así
+  // que el lector anunciaba un diálogo sin nombre.
+  describe('nombre accesible', () => {
+    const dialog = () => screen.getByRole('dialog');
+
+    it('no declara aria-labelledby sin header', () => {
+      render(
+        <DOffcanvas name="myDialog">
+          <DOffcanvas.Body>Cuerpo</DOffcanvas.Body>
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+      expect(dialog()).not.toHaveAttribute('aria-label');
+    });
+
+    it('no declara aria-labelledby con un header que solo cierra', () => {
+      render(
+        <DOffcanvas name="myDialog">
+          <DOffcanvas.Header showCloseButton onClose={jest.fn()} />
+          <DOffcanvas.Body>Cuerpo</DOffcanvas.Body>
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+    });
+
+    it('nombra el diálogo con el título del header, sin ids a mano', () => {
+      render(
+        <DOffcanvas name="myDialog">
+          <DOffcanvas.Header>Mi título</DOffcanvas.Header>
+          <DOffcanvas.Body>Cuerpo</DOffcanvas.Body>
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+      expect(dialog()).toHaveAccessibleName('Mi título');
+    });
+
+    it('vuelve a quedar sin aria-labelledby si el título desaparece', () => {
+      const { rerender } = render(
+        <DOffcanvas name="myDialog">
+          <DOffcanvas.Header>Mi título</DOffcanvas.Header>
+        </DOffcanvas>,
+      );
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+
+      rerender(
+        <DOffcanvas name="myDialog">
+          <DOffcanvas.Header showCloseButton onClose={jest.fn()} />
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+    });
+
+    it('nombra el diálogo con un título en el cuerpo, sin header', () => {
+      // Un consumidor que no quiere header pone el id donde le convenga: el
+      // diálogo toma ese título igual, que es como funcionaba antes de #1416.
+      render(
+        <DOffcanvas name="myDialog">
+          <DOffcanvas.Body>
+            <h2 id="myDialogLabel">Título en el cuerpo</h2>
+          </DOffcanvas.Body>
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+      expect(dialog()).toHaveAccessibleName('Título en el cuerpo');
+    });
+
+    it('toma el título que llega después de abrir', async () => {
+      function LateTitle() {
+        const [ready, setReady] = useState(false);
+        useEffect(() => { setReady(true); }, []);
+        return (
+          <DOffcanvas name="myDialog">
+            <DOffcanvas.Body>
+              {ready && <h2 id="myDialogLabel">Título tardío</h2>}
+            </DOffcanvas.Body>
+          </DOffcanvas>
+        );
+      }
+      render(<LateTitle />);
+
+      await waitFor(() => expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel'));
+      expect(dialog()).toHaveAccessibleName('Título tardío');
+    });
+
+    it('nombra el diálogo con ariaLabel, sin header', () => {
+      render(
+        <DOffcanvas name="myDialog" ariaLabel="Mi diálogo">
+          <DOffcanvas.Body>Cuerpo</DOffcanvas.Body>
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).toHaveAccessibleName('Mi diálogo');
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+    });
+
+    it('respeta ariaLabelledby con el título fuera del header', () => {
+      render(
+        <>
+          <h2 id="tituloExterno">Título externo</h2>
+          <DOffcanvas name="myDialog" ariaLabelledby="tituloExterno">
+            <DOffcanvas.Body>Cuerpo</DOffcanvas.Body>
+          </DOffcanvas>
+        </>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'tituloExterno');
+      expect(dialog()).toHaveAccessibleName('Título externo');
+    });
+
+    it('avisa una vez cuando el diálogo abre sin nombre, y no cuando lo tiene', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      // El aviso espera un microtask, para no adelantarse al título que el
+      // header registra en su efecto de capa.
+      const settle = () => act(async () => {});
+
+      render(<DOffcanvas name="sinNombre"><DOffcanvas.Body>Cuerpo</DOffcanvas.Body></DOffcanvas>);
+      await settle();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('has no accessible name');
+
+      render(<DOffcanvas name="conTitulo"><DOffcanvas.Header>Título</DOffcanvas.Header></DOffcanvas>);
+      render(<DOffcanvas name="conCuerpo"><DOffcanvas.Body><h2 id="conCuerpoLabel">T</h2></DOffcanvas.Body></DOffcanvas>);
+      render(<DOffcanvas name="conAriaLabel" ariaLabel="Nombre" />);
+      await settle();
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      warn.mockRestore();
     });
   });
 });

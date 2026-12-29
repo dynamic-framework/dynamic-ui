@@ -12,6 +12,7 @@ import DIcon from '../../DIcon';
 
 import type { BaseProps, FamilyIconProps } from '../../interface';
 import { useDContext } from '../../../contexts';
+import hasLabelContent from '../../../utils/hasLabelContent';
 import DModalLabelContext from './DModalLabelContext';
 
 type Props =
@@ -54,15 +55,26 @@ export default function DModalHeader(
   } = useDContext();
   const icon = useMemo(() => iconProp || xLg, [iconProp, xLg]);
 
+  // Un header sin título —el que solo trae el botón de cerrar— no se adjudica
+  // el id: dejaría un contenedor vacío con el id del título, y el diálogo
+  // acabaría apuntando su `aria-labelledby` a algo que no nombra nada. El
+  // diálogo se entera aquí, antes de que el id llegue al DOM.
+  const { labelId, setLabelled } = useContext(DModalLabelContext);
+  const hasTitle = hasLabelContent(children);
+  useLayoutEffect(() => {
+    setLabelled?.(hasTitle);
+    // Al desmontarse el header, el diálogo vuelve a quedar sin su título.
+    return () => setLabelled?.(false);
+  }, [hasTitle, setLabelled]);
+
   // El contenedor de children toma el id del título salvo que el consumidor ya
   // lo haya puesto en un descendiente; así no hay ids duplicados. El observer
   // cubre los títulos que añaden o quitan ese id por su propio estado.
-  const labelId = useContext(DModalLabelContext);
   const titleRef = useRef<HTMLDivElement>(null);
   const [labelOnWrapper, setLabelOnWrapper] = useState(false);
   useLayoutEffect(() => {
     const title = titleRef.current;
-    if (!labelId || !title) {
+    if (!labelId || !hasTitle || !title) {
       setLabelOnWrapper(false);
       return undefined;
     }
@@ -79,7 +91,7 @@ export default function DModalHeader(
       attributeFilter: ['id'],
     });
     return () => observer.disconnect();
-  }, [labelId]);
+  }, [labelId, hasTitle]);
 
   return (
     <>

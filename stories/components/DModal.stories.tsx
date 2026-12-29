@@ -40,6 +40,20 @@ const meta = {
       type: { name: 'string', required: true },
       table: { category: 'HTML Attributes' },
     },
+    ariaLabel: {
+      control: 'text',
+      type: 'string',
+      description: 'Accessible name of the dialog, for when it has no visible title. '
+        + 'It takes precedence over `ariaLabelledby`.',
+      table: { category: 'Accessibility' },
+    },
+    ariaLabelledby: {
+      control: 'text',
+      type: 'string',
+      description: 'Id of the element that names the dialog, for a title that does not live '
+        + 'inside the header.',
+      table: { category: 'Accessibility' },
+    },
     staticBackdrop: {
       control: 'boolean',
       type: 'boolean',
@@ -391,6 +405,13 @@ export const ActionsPlacementEnd: Story = {
 };
 
 export const WithoutHeader: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'The dialog has no title inside the header to take its name from, so it is named with `ariaLabel`. Leaving both out names it nothing: a screen reader announces just "dialog", and outside production builds the component says so in the console. See *Without Header Titled In Body* for the other way of naming it.',
+      },
+    },
+  },
   decorators: [
     (Story) => (
       <div style={{ height: '400px' }} className="position-relative">
@@ -415,6 +436,52 @@ export const WithoutHeader: Story = {
   ),
   args: {
     name: 'exampleModal',
+    // Sin título dentro del header, el nombre del diálogo tiene que venir de aquí.
+    ariaLabel: 'Example modal',
+    staticBackdrop: false,
+    scrollable: false,
+    centered: true,
+    fullScreen: false,
+    size: 'sm',
+    className: 'd-block',
+  },
+};
+
+export const WithoutHeaderTitledInBody: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'The title lives in the body instead of the header: give it an id and point `ariaLabelledby` at it. It is the same name a title inside `DModal.Header` would give, written by hand, so the dialog that needs no header is still announced by its title.',
+      },
+    },
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ height: '400px' }} className="position-relative">
+        <Story />
+      </div>
+    ),
+  ],
+  render: (args) => (
+    <DModal {...args}>
+      <DModal.Body>
+        <h2 id="exampleModalTitle" className="h5">Modal title</h2>
+        <p className="m-0">Modal body</p>
+      </DModal.Body>
+      <DModal.Footer>
+        <DButton
+          text="cancel"
+          color="secondary"
+          variant="outline"
+        />
+        <DButton text="ok" />
+      </DModal.Footer>
+    </DModal>
+  ),
+  args: {
+    name: 'exampleModal',
+    // El título vive en el cuerpo: el diálogo lo toma por su id.
+    ariaLabelledby: 'exampleModalTitle',
     staticBackdrop: false,
     scrollable: false,
     centered: true,
