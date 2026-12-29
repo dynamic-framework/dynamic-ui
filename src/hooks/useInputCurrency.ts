@@ -99,9 +99,18 @@ export default function useInputCurrency(
   // `value` only owns the field once it has been given: until then nothing
   // would be left to show after blur, so the typed number stays. Sticky, so a
   // controlled field whose value goes back to `undefined` is still cleared.
-  const isControlledRef = useRef(value !== undefined);
-  isControlledRef.current = isControlledRef.current || value !== undefined;
-  const isControlled = isControlledRef.current;
+  const isControlledRef = useRef(false);
+  // Read here, written on commit. Writing it while rendering would also mark
+  // the field for a render that never lands — an abandoned transition — and
+  // from then on an uncontrolled field would be synchronized against
+  // `value={undefined}`, clearing the amount in front of the user.
+  const isControlled = isControlledRef.current || value !== undefined;
+
+  useEffect(() => {
+    if (value !== undefined) {
+      isControlledRef.current = true;
+    }
+  }, [value]);
 
   const handleOnFocus = useCallback((event: FocusEvent<HTMLInputElement>) => {
     event.stopPropagation();
