@@ -62,21 +62,24 @@ export default function DOffcanvasHeader(
   const hasTitle = hasLabelContent(children);
 
   // El contenedor de children toma el id del título salvo que el consumidor ya
-  // lo haya puesto en un descendiente; así no hay ids duplicados. Lo toma ya en
-  // el render, y no al montarse, para que DOffcanvas encuentre el título en el
-  // DOM en el mismo commit; el efecto solo se lo quita si el id estaba abajo.
-  // El observer cubre los títulos que añaden o quitan ese id por su cuenta.
+  // lo haya puesto en un descendiente; así no hay ids duplicados. Se decide en
+  // el render y no en un efecto: un header que pasa de vacío a tener título
+  // tiene que llevar el id en ese mismo commit, que es cuando DOffcanvas mira
+  // el DOM para saber si tiene nombre. El efecto solo averigua lo que el render
+  // no puede, si el id ya está en un descendiente, y el observer cubre a los
+  // que lo ponen o lo quitan por su cuenta.
   const titleRef = useRef<HTMLDivElement>(null);
-  const [labelOnWrapper, setLabelOnWrapper] = useState(hasTitle);
+  const [descendantOwnsLabel, setDescendantOwnsLabel] = useState(false);
+  const labelOnWrapper = hasTitle && !descendantOwnsLabel;
   useLayoutEffect(() => {
     const title = titleRef.current;
     if (!labelId || !hasTitle || !title) {
-      setLabelOnWrapper(false);
+      setDescendantOwnsLabel(false);
       return undefined;
     }
     const update = () => {
       const descendants = Array.from(title.querySelectorAll('[id]'));
-      setLabelOnWrapper(!descendants.some((element) => element.id === labelId));
+      setDescendantOwnsLabel(descendants.some((element) => element.id === labelId));
     };
     update();
     const observer = new MutationObserver(update);

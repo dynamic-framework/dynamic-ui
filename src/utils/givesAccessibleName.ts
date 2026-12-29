@@ -1,37 +1,38 @@
+/** Descendants that carry a name of their own into the name of their ancestor. */
+const NAMING_DESCENDANT = '[alt], [aria-label]';
+
+function hasAttributeText(element: Element, attribute: string): boolean {
+  return !!element.getAttribute(attribute)?.trim();
+}
+
 /**
  * Whether an element would give a name to whatever points `aria-labelledby`
  * at it.
  *
- * The name of the referenced element is computed like any other: its own
- * `aria-label` wins, then what it labels itself with, then its contents — text
- * and the `alt` of the images in it. A title is usually plain text, but it is
- * not the only shape one takes: `<h2 id="…" aria-label="Settings" />` and
- * `<span id="…"><img alt="Settings" /></span>` name just as well, and reading
- * only `textContent` would call both of them empty.
+ * Its own `aria-label` wins, and what is left is the name built from its
+ * contents: the text, and the name each descendant brings — the `alt` of an
+ * image, the `aria-label` of a wrapped title. A title is usually plain text,
+ * but it is not the only shape one takes: `<h2 id="…" aria-label="Settings" />`
+ * and `<span id="…"><img alt="Settings" /></span>` name just as well, and
+ * reading only `textContent` would call both of them empty.
  *
- * It stops at that: a faithful name computation walks the whole subtree
- * resolving references and hidden nodes, which is more than a caller needs to
- * decide whether declaring `aria-labelledby` says anything at all. What it
- * must not do is answer `true` for an element that names nothing — an empty
- * wrapper, a header with only its close button — since the attribute would
- * then leave the dialog announced as unnamed with nothing to show for it.
+ * An `aria-labelledby` of its own is not an answer: a name computation that is
+ * already following an `aria-labelledby` does not follow another one from
+ * where it lands, so an empty element that points elsewhere names nothing.
+ *
+ * It stops there. A faithful computation also drops hidden content and walks
+ * the whole subtree, which is more than a caller needs to decide whether
+ * declaring `aria-labelledby` says anything at all. What it must not do is
+ * answer `true` for an element that names nothing — an empty wrapper, a header
+ * with only its close button — since the attribute would then leave the dialog
+ * announced as unnamed with nothing to show for it.
  */
 export default function givesAccessibleName(element: Element | null | undefined): boolean {
   if (!element) {
     return false;
   }
 
-  if (element.getAttribute('aria-label')?.trim()) {
-    return true;
-  }
-
-  // It names itself through another element: whether that one has content is
-  // its own business, and the browser resolves it the same way.
-  if (element.getAttribute('aria-labelledby')?.trim()) {
-    return true;
-  }
-
-  if (element.getAttribute('alt')?.trim()) {
+  if (hasAttributeText(element, 'aria-label') || hasAttributeText(element, 'alt')) {
     return true;
   }
 
@@ -39,6 +40,8 @@ export default function givesAccessibleName(element: Element | null | undefined)
     return true;
   }
 
-  return Array.from(element.querySelectorAll('[alt]'))
-    .some((descendant) => descendant.getAttribute('alt')?.trim());
+  return Array.from(element.querySelectorAll(NAMING_DESCENDANT))
+    .some((descendant) => (
+      hasAttributeText(descendant, 'alt') || hasAttributeText(descendant, 'aria-label')
+    ));
 }

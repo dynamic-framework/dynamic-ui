@@ -833,6 +833,62 @@ describe('<DOffcanvas />', () => {
       await waitFor(() => expect(dialog()).not.toHaveAttribute('aria-labelledby'));
     });
 
+    // El header que pasa de vacío a tener título tiene que llevar el id en ese
+    // mismo commit: si lo tomara en un efecto, el diálogo ya habría mirado.
+    it('nombra el diálogo cuando el header pasa de vacío a tener título', async () => {
+      function Growing() {
+        const [titled, setTitled] = useState(false);
+        return (
+          <>
+            <button type="button" onClick={() => setTitled(true)}>Titular</button>
+            <DOffcanvas name="myDialog">
+              <DOffcanvas.Header showCloseButton>{titled ? 'Ajustes' : null}</DOffcanvas.Header>
+            </DOffcanvas>
+          </>
+        );
+      }
+      render(<Growing />);
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+
+      await userEvent.setup().click(screen.getByText('Titular'));
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+      expect(dialog()).toHaveAccessibleName('Ajustes');
+    });
+
+    // El nombre del contenedor se compone con el de sus descendientes, no solo
+    // con su texto.
+    it('nombra el diálogo con un título del header que nombra por aria-label', () => {
+      render(
+        <DOffcanvas name="myDialog">
+          {/* eslint-disable-next-line jsx-a11y/heading-has-content */}
+          <DOffcanvas.Header><h2 aria-label="Ajustes" /></DOffcanvas.Header>
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+    });
+
+    // Un `aria-labelledby` dentro de otro no se sigue: el nombre quedaría vacío.
+    it('no toma un título vacío que apunta a otro con aria-labelledby', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      render(
+        <>
+          <h2 id="otroTitulo">Otro título</h2>
+          <DOffcanvas name="nestedLabelledby">
+            <DOffcanvas.Body>
+              {/* eslint-disable-next-line jsx-a11y/heading-has-content */}
+              <h2 id="nestedLabelledbyLabel" aria-labelledby="otroTitulo" />
+            </DOffcanvas.Body>
+          </DOffcanvas>
+        </>,
+      );
+
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('has no accessible name'));
+      warn.mockRestore();
+    });
+
     it('nombra el diálogo con ariaLabel, sin header', () => {
       render(
         <DOffcanvas name="myDialog" ariaLabel="Mi diálogo">
