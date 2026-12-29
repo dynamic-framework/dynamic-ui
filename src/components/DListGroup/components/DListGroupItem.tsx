@@ -8,8 +8,7 @@ import DIcon from '../../DIcon';
 import type {
   BaseProps,
   ComponentColor,
-  EndIconProps,
-  StartIconProps,
+  StaticIconProps,
 } from '../../interface';
 import { useDContext } from '../../../contexts';
 import ListGroupContext from '../ListGroupContext';
@@ -17,8 +16,7 @@ import warnInvalidListMarkup from './warnInvalidListMarkup';
 
 type Props =
 & BaseProps
-& StartIconProps
-& EndIconProps
+& StaticIconProps
 & PropsWithChildren<{
   as?: 'li' | 'a' | 'button';
   action?: boolean;

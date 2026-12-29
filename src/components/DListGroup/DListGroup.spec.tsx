@@ -473,4 +473,34 @@ describe('<DListGroup.Item />', () => {
       expect(screen.getByRole('link', { name: 'A' })).not.toHaveAttribute('aria-current');
     });
   });
+
+  // #1438: the six props that configure the button an icon is rendered as in
+  // `DInput` and `DSelect` are deprecated here, where the icons are drawn.
+  // The item never forwarded them to the DOM; this keeps it that way.
+  describe('deprecated icon props', () => {
+    it('leaves no icon attribute on the item and keeps drawing both icons', () => {
+      const { container } = render(
+        <DContextProvider>
+          <DListGroup>
+            <DListGroup.Item
+              iconStart="ArrowLeft"
+              iconEnd="ArrowRight"
+              iconStartDisabled
+              iconStartAriaLabel="Start icon"
+              iconStartTabIndex={-1}
+              iconEndDisabled
+              iconEndAriaLabel="End icon"
+              iconEndTabIndex={-1}
+            >
+              Cuentas
+            </DListGroup.Item>
+          </DListGroup>
+        </DContextProvider>,
+      );
+
+      const item = screen.getByRole('listitem');
+      expect(item.getAttributeNames().filter((name) => name.startsWith('icon'))).toEqual([]);
+      expect(container.querySelectorAll('.d-icon')).toHaveLength(2);
+    });
+  });
 });
