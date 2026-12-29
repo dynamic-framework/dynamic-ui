@@ -66,6 +66,30 @@ import { DAlert } from '../../src/components';
 ```
 
 <br />
+### Extra color palettes
+
+`indigo`, `purple`, `pink`, `red`, `orange`, `yellow`, `green`, `teal` and `cyan`
+are **not compiled by default**. No system component uses them, and their custom
+properties, their 25–900 scales and the text, background and border utilities
+they generate — with every responsive variant — accounted for about 280 KB of the
+minified bundle (1.28 MB → 1.00 MB).
+
+If you relied on classes like `text-purple`, `bg-teal-500` or `border-indigo`,
+either move to a base role (`primary`, `secondary`, `success`, `info`, `warning`,
+`danger`) or compile the bundle yourself with the flag on:
+
+```scss
+$enable-extra-colors: true;
+
+@import "@dynamic-framework/ui-react/src/style/dynamic-ui";
+```
+
+Note that `.btn-purple` and the other extra-color button variants never existed:
+they were already excluded from the button loops. The base roles are unaffected —
+`blue`, `red`, `yellow` and `green` stay in `$colors` because `primary`, `danger`,
+`warning` and `success` resolve their triplets through them.
+
+<br />
 ### Migration Guide
 
 - If you previously used `dynamic-ui-root.css` or `dynamic-ui-non-root.css`, switch to `dynamic-ui.css` and apply your overrides as shown above.

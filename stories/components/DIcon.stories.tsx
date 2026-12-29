@@ -603,27 +603,27 @@ export const CustomColorClasses: Story = {
     }}
     >
       <div style={{ textAlign: 'center' }}>
-        <DIcon icon="Heart" size="32px" className="text-pink-500" />
-        <div style={{ fontSize: '12px', marginTop: '8px' }}>text-pink-500</div>
+        <DIcon icon="Heart" size="32px" className="text-danger-500" />
+        <div style={{ fontSize: '12px', marginTop: '8px' }}>text-danger-500</div>
       </div>
       <div style={{ textAlign: 'center' }}>
-        <DIcon icon="Sparkles" size="32px" className="text-purple-500" />
-        <div style={{ fontSize: '12px', marginTop: '8px' }}>text-purple-500</div>
+        <DIcon icon="Sparkles" size="32px" className="text-primary-500" />
+        <div style={{ fontSize: '12px', marginTop: '8px' }}>text-primary-500</div>
       </div>
       <div style={{ textAlign: 'center' }}>
-        <DIcon icon="Star" size="32px" hasCircle className="bg-pink-500 text-white" />
-        <div style={{ fontSize: '12px', marginTop: '8px' }}>bg-pink-500 text-white</div>
+        <DIcon icon="Star" size="32px" hasCircle className="bg-danger-500 text-white" />
+        <div style={{ fontSize: '12px', marginTop: '8px' }}>bg-danger-500 text-white</div>
       </div>
       <div style={{ textAlign: 'center' }}>
-        <DIcon icon="Bolt" size="32px" hasCircle className="bg-purple-500 text-white" />
-        <div style={{ fontSize: '12px', marginTop: '8px' }}>bg-purple-500 text-white</div>
+        <DIcon icon="Bolt" size="32px" hasCircle className="bg-primary-500 text-white" />
+        <div style={{ fontSize: '12px', marginTop: '8px' }}>bg-primary-500 text-white</div>
       </div>
     </div>
   ),
   parameters: {
     docs: {
       description: {
-        story: 'Examples using custom utility classes (e.g., text-pink-500, bg-pink-500). Colors depend on your CSS utility setup.',
+        story: 'Examples using custom utility classes (e.g., text-danger-500, bg-danger-500). Colors depend on your CSS utility setup.',
       },
     },
   },

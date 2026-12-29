@@ -48,21 +48,34 @@ $cyan: #0dcaf0 !default;
 // scss-docs-end color-variables
 
 // scss-docs-start colors-map
-$colors: (
+// blue, red, yellow y green no son opcionales aunque la paleta extra esté
+// apagada: $theme-colors-mapping apunta primary, danger, warning y success a
+// ellos, y :root los resuelve con `var(--#{$prefix}<nombre>-rgb)`. Sin su
+// triplete, los cuatro roles base se quedan sin color.
+$colors-base: (
   "blue": $blue,
-  "indigo": $indigo,
-  "purple": $purple,
-  "pink": $pink,
   "red": $red,
-  "orange": $orange,
   "yellow": $yellow,
   "green": $green,
-  "teal": $teal,
-  "cyan": $cyan,
   "black": $black,
   "white": $white,
   "gray": $gray-500,
   "gray-dark": $gray-800,
+) !default;
+
+$colors-extra: (
+  "indigo": $indigo,
+  "purple": $purple,
+  "pink": $pink,
+  "orange": $orange,
+  "teal": $teal,
+  "cyan": $cyan,
+) !default;
+
+$colors: if(
+  $enable-extra-colors,
+  map-merge($colors-base, $colors-extra),
+  $colors-base
 ) !default;
 // scss-docs-end colors-map
 
@@ -385,7 +398,11 @@ $theme-colors-extra: (
   "cyan": $cyan,
 ) !default;
 
-$theme-colors: map-merge($theme-colors-base, $theme-colors-extra) !default;
+$theme-colors: if(
+  $enable-extra-colors,
+  map-merge($theme-colors-base, $theme-colors-extra),
+  $theme-colors-base
+) !default;
 // scss-docs-end theme-colors-map
 
 $state-colors: (
@@ -501,7 +518,11 @@ $danger-800: $red-800 !default;
 $danger-900: $red-900 !default;
 
 
-$theme-colors-palettes: (
+// Las escalas 25-900 de los roles base. Las de la paleta extra viven aparte,
+// en $theme-colors-palettes-extra: son las 99 entradas que generan los
+// --#{$prefix}<color>-<paso> y las utilidades de texto, fondo y borde con sus
+// variantes responsive, el grueso del peso que la paleta extra añade.
+$theme-colors-palettes-base: (
   "primary-25": $primary-25,
   "primary-50": $primary-50,
   "primary-100": $primary-100,
@@ -568,7 +589,9 @@ $theme-colors-palettes: (
   "danger-700": $danger-700,
   "danger-800": $danger-800,
   "danger-900": $danger-900,
-  // extras colors
+) !default;
+
+$theme-colors-palettes-extra: (
   "indigo-25": $indigo-25,
   "indigo-50": $indigo-50,
   "indigo-100": $indigo-100,
@@ -668,6 +691,12 @@ $theme-colors-palettes: (
   "cyan-700": $cyan-700,
   "cyan-800": $cyan-800,
   "cyan-900": $cyan-900,
+) !default;
+
+$theme-colors-palettes: if(
+  $enable-extra-colors,
+  map-merge($theme-colors-palettes-base, $theme-colors-palettes-extra),
+  $theme-colors-palettes-base
 ) !default;
 
 $palette-grays: map-prev-key($grays, "gray") !default;
