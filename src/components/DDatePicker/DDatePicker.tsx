@@ -47,6 +47,11 @@ type Props =
   inputAriaLabel?: string;
   inputActionAriaLabel?: string;
   iconInput?: string;
+  /**
+   * Id for the date field. It wins over the `id` of `react-datepicker`, which
+   * writes it on the same input. Without it the field takes a generated id,
+   * so two date pickers on a page never share one.
+   */
   inputId?: string;
   timeId?: string;
   iconHeaderPrev?: string;
@@ -74,7 +79,7 @@ export default function DDatePicker(
     inputAriaLabel,
     ariaLabelInputTime,
     inputActionAriaLabel = 'open calendar',
-    inputId = 'input-calendar',
+    inputId,
     timeId = 'input-time',
     timeInputLabel,
     minYearSelect,
@@ -169,7 +174,7 @@ export default function DDatePicker(
       placeholderText={placeholder}
       customInput={(
         <DDatePickerInput
-          id={inputId}
+          inputId={inputId}
           aria-label={inputAriaLabel}
           iconEndAriaLabel={inputActionAriaLabel}
           iconMaterialStyle={iconMaterialStyle}
