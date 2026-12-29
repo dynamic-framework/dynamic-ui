@@ -195,6 +195,88 @@ describe('<DInputPin />', () => {
     });
   });
 
+  describe('readOnly', () => {
+    it('marks every character input as readonly and keeps them focusable', async () => {
+      const user = userEvent.setup();
+      render(
+        <DContextProvider>
+          <DInputPin readOnly />
+        </DContextProvider>,
+      );
+
+      const inputs = screen.getAllByRole('textbox');
+      inputs.forEach((input) => {
+        expect(input).toHaveAttribute('readonly');
+        expect(input).toBeEnabled();
+      });
+
+      await user.click(inputs[1]);
+      expect(inputs[1]).toHaveFocus();
+    });
+
+    it('does not let the user type', async () => {
+      const user = userEvent.setup();
+      const handleChange = jest.fn();
+      render(
+        <DContextProvider>
+          <DInputPin readOnly onChange={handleChange} />
+        </DContextProvider>,
+      );
+
+      const [first] = screen.getAllByRole('textbox');
+      await user.type(first, '1');
+
+      expect(first).toHaveValue('');
+      expect(handleChange).not.toHaveBeenCalledWith('1');
+    });
+
+    it('keeps the value already entered when focusing, deleting or pasting', async () => {
+      const user = userEvent.setup();
+      const handleChange = jest.fn();
+      const { rerender } = render(
+        <DContextProvider>
+          <DInputPin onChange={handleChange} />
+        </DContextProvider>,
+      );
+
+      const inputs = screen.getAllByRole('textbox');
+      await user.type(inputs[0], '1234');
+      expect(handleChange).toHaveBeenLastCalledWith('1234');
+
+      rerender(
+        <DContextProvider>
+          <DInputPin readOnly onChange={handleChange} />
+        </DContextProvider>,
+      );
+
+      // Focus alone used to clear the character of the field being focused.
+      await user.click(inputs[1]);
+      await user.keyboard('{Backspace}');
+      fireEvent.paste(inputs[1], { clipboardData: { getData: () => '9999' } });
+
+      expect(inputs.map((input) => (input as HTMLInputElement).value))
+        .toEqual(['1', '2', '3', '4']);
+      expect(handleChange).toHaveBeenLastCalledWith('1234');
+    });
+
+    it('does not change the behaviour when it is not set', async () => {
+      const user = userEvent.setup();
+      const handleChange = jest.fn();
+      render(
+        <DContextProvider>
+          <DInputPin onChange={handleChange} />
+        </DContextProvider>,
+      );
+
+      const inputs = screen.getAllByRole('textbox');
+      inputs.forEach((input) => expect(input).not.toHaveAttribute('readonly'));
+
+      await user.type(inputs[0], '12');
+
+      expect(handleChange).toHaveBeenLastCalledWith('12');
+    });
+  });
+
   describe('User Interaction', () => {
     it('handles typing and calls onChange with the complete value', async () => {
       const user = userEvent.setup();
