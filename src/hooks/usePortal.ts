@@ -1,65 +1,59 @@
 import { useEffect, useState } from 'react';
 
-type PortalNode = {
-  node: HTMLElement;
-  /** How many providers are rendering into this node right now. */
-  providers: number;
-  /** Whether this hook created the node, and may therefore remove it. */
-  owned: boolean;
-};
-
 /**
- * The portal nodes in use, by name.
+ * How many providers are rendering into the node right now, and whether the
+ * library created it.
  *
- * Several `DContextProvider` on the same page share a `portalName` — it has a
- * default value, and each micro frontend mounts its own provider — so the node
- * belongs to all of them and is counted rather than owned by whoever mounted
- * last. Replacing it took the open panels of the others out of the document:
- * their stack still held them, so Escape no longer found them and the provider
- * went on believing they were open.
+ * They live on the node and not in a module variable because the node is
+ * shared by more than the providers of one bundle: a `portalName` has a
+ * default value and each micro frontend mounts its own `DContextProvider`,
+ * often from its own copy of the library. A module registry would give every
+ * copy its own count, so the copy that created the node would take it away
+ * while another copy is still rendering panels into it. The DOM is what they
+ * all share, so the count lives there.
  */
-const portalNodes = new Map<string, PortalNode>();
+const PROVIDERS_ATTRIBUTE = 'data-d-portal-providers';
+const GENERATED_ATTRIBUTE = 'data-d-portal-generated';
+
+function readProviders(node: HTMLElement) {
+  const providers = Number(node.getAttribute(PROVIDERS_ATTRIBUTE));
+  return Number.isFinite(providers) && providers > 0 ? providers : 0;
+}
 
 function acquirePortalNode(portalName: string) {
-  const current = portalNodes.get(portalName);
-  if (current?.node.isConnected) {
-    current.providers += 1;
-    return;
-  }
-
-  // Either nothing of ours or a node that left the document — a consumer that
-  // rewrote `body`, a test that reset it. A node already on the page is taken
-  // as it is, so a server-rendered mount point keeps working, and is left
-  // behind when the last provider goes: removing it is only ours to do when we
-  // created it.
+  // A node already there is taken as it is, whoever put it there: another
+  // provider, another copy of the library, or the page itself with a
+  // server-rendered mount point. Replacing it took the open panels of the
+  // others out of the document: their stack still held them, so Escape no
+  // longer found them and the provider went on believing they were open.
   const existing = document.getElementById(portalName);
   if (existing) {
     existing.classList.add('d-portal');
-    portalNodes.set(portalName, { node: existing, providers: 1, owned: false });
-    return;
+    existing.setAttribute(PROVIDERS_ATTRIBUTE, String(readProviders(existing) + 1));
+    return existing;
   }
 
   const node = document.createElement('div');
   node.id = portalName;
   node.className = 'd-portal';
+  node.setAttribute(PROVIDERS_ATTRIBUTE, '1');
+  node.setAttribute(GENERATED_ATTRIBUTE, 'true');
   document.body.appendChild(node);
-  portalNodes.set(portalName, { node, providers: 1, owned: true });
+  return node;
 }
 
-function releasePortalNode(portalName: string) {
-  const current = portalNodes.get(portalName);
-  if (!current) {
+function releasePortalNode(node: HTMLElement) {
+  const providers = Math.max(0, readProviders(node) - 1);
+  if (providers > 0) {
+    node.setAttribute(PROVIDERS_ATTRIBUTE, String(providers));
     return;
   }
 
-  current.providers -= 1;
-  if (current.providers > 0) {
-    return;
-  }
-
-  portalNodes.delete(portalName);
-  if (current.owned) {
-    current.node.remove();
+  node.removeAttribute(PROVIDERS_ATTRIBUTE);
+  // Only a node the library created is ours to take away. One that was on the
+  // page before — a server-rendered mount point — is left where it was.
+  if (node.hasAttribute(GENERATED_ATTRIBUTE)) {
+    node.remove();
   }
 }
 
@@ -75,12 +69,15 @@ export default function usePortal(portalName: string) {
   const [hasPortal, setHasPortal] = useState(false);
 
   useEffect(() => {
-    acquirePortalNode(portalName);
+    const node = acquirePortalNode(portalName);
     setHasPortal(true);
 
+    // The node this run took, not whatever carries the name by then: another
+    // copy of the library may have replaced it meanwhile, and that one is not
+    // ours to count down.
     return () => {
       setHasPortal(false);
-      releasePortalNode(portalName);
+      releasePortalNode(node);
     };
   }, [portalName]);
 
