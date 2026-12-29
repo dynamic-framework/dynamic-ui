@@ -40,9 +40,11 @@ type Props = BaseProps & PropsWithChildren<{
   ariaLabel?: string;
   /**
    * Id of the element that names the dialog, for a title that does not live
-   * inside `DModal.Header` — hidden in the body, for instance. Without it the
-   * dialog looks for `${name}Label` in the header, which only works for a
-   * title rendered there. `ariaLabel` takes precedence over this.
+   * inside `DModal.Header` — in the body, for instance. Without it the
+   * dialog looks for an element with the id `${name}Label` among its own,
+   * which covers a title rendered with the dialog; one that arrives later
+   * inside a child of its own needs this prop, since the dialog does not
+   * re-render with it. `ariaLabel` takes precedence over this.
    */
   ariaLabelledby?: string;
 }>;
@@ -90,11 +92,14 @@ function DModal(
   // cuerpo de un diálogo sin header—; y porque unos hijos que renderizan nada
   // dejarían un contenedor vacío que desde fuera parece un título.
   const [hasTitle, setHasTitle] = useState(false);
-  const hasTitleRef = useRef(false);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const findTitle = useCallback(() => Array
+    .from(dialogRef.current?.querySelectorAll('[id]') ?? [])
+    .find((element) => element.id === labelId), [labelId]);
 
   // Foco inicial: el contenedor recibe el foco al montar, salvo que ya esté
   // dentro (un hijo con autoFocus).
-  const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.contains(document.activeElement)) {
@@ -102,33 +107,14 @@ function DModal(
     }
   }, []);
 
+  // Sin lista de dependencias a propósito: cada commit del diálogo vuelve a
+  // mirar, que es cuando un título puede haber aparecido, cambiado o irse.
+  // Poner el mismo valor no re-renderiza, así que ni cuesta de más ni encadena
+  // actualizaciones, que es lo que la regla teme.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (!headerOwnsLabel || !dialog) {
-      hasTitleRef.current = false;
-      setHasTitle(false);
-      return undefined;
-    }
-    const update = () => {
-      const title = Array.from(dialog.querySelectorAll('[id]'))
-        .find((element) => element.id === labelId);
-      const titled = givesAccessibleName(title);
-      hasTitleRef.current = titled;
-      setHasTitle(titled);
-    };
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(dialog, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      // Nombrar no es solo poner texto: el título puede cambiar su propio
-      // `aria-label`, o el `alt` de la imagen que lo compone.
-      attributeFilter: ['id', 'aria-label', 'aria-labelledby', 'alt'],
-    });
-    return () => observer.disconnect();
-  }, [headerOwnsLabel, labelId]);
+    setHasTitle(headerOwnsLabel && givesAccessibleName(findTitle()));
+  });
 
   // Un `aria-labelledby` colgado —sin header, o con un header que solo trae el
   // botón de cerrar— no nombra nada: el lector anuncia «diálogo» a secas, igual
@@ -138,15 +124,10 @@ function DModal(
     : (ariaLabelledby || (hasTitle ? labelId : undefined));
 
   useEffect(() => {
-    if (process.env.NODE_ENV === 'production' || ariaLabel || ariaLabelledby) {
-      return undefined;
-    }
-    // El efecto de capa de arriba ya buscó el título, en este mismo commit,
-    // así que la ref tiene la respuesta.
-    if (!hasTitleRef.current) {
+    if (process.env.NODE_ENV !== 'production'
+      && !ariaLabel && !ariaLabelledby && !givesAccessibleName(findTitle())) {
       warnUnnamedDialog('DModal', name);
     }
-    return undefined;
     // Solo al montar: un título que llegue después no cambia que el diálogo
     // abrió sin nombre.
     // eslint-disable-next-line react-hooks/exhaustive-deps
