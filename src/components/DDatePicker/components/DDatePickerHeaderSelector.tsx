@@ -85,6 +85,11 @@ export default function DDatePickerHeaderSelector(
     prevYearAriaLabel = 'decrease year',
     nextYearAriaLabel = 'increase year',
     iconSize,
+    // The header buttons are links by default, which is how they have always
+    // looked; `variant` and `color` let a consumer dress them like any other
+    // button of the design system.
+    variant = 'link',
+    color,
     style,
     className,
     minYearSelect = 1900,
@@ -152,7 +157,8 @@ export default function DDatePickerHeaderSelector(
         <DButtonIcon
           icon={iconPrev || chevronLeft}
           size={iconSize}
-          variant="link"
+          variant={variant}
+          color={color}
           onClick={decreaseYear}
           disabled={prevYearButtonDisabled}
           aria-label={prevYearAriaLabel}
@@ -162,7 +168,8 @@ export default function DDatePickerHeaderSelector(
         <DButtonIcon
           icon={iconNext || chevronRight}
           size={iconSize}
-          variant="link"
+          variant={variant}
+          color={color}
           onClick={increaseYear}
           disabled={nextYearButtonDisabled}
           aria-label={nextYearAriaLabel}
@@ -184,7 +191,8 @@ export default function DDatePickerHeaderSelector(
         <DButtonIcon
           icon={iconPrev || chevronLeft}
           size={iconSize}
-          variant="link"
+          variant={variant}
+          color={color}
           onClick={decreaseYear}
           disabled={prevMonthButtonDisabled}
           aria-label={prevMonthAriaLabel}
@@ -207,7 +215,8 @@ export default function DDatePickerHeaderSelector(
         <DButtonIcon
           icon={iconNext || chevronRight}
           size={iconSize}
-          variant="link"
+          variant={variant}
+          color={color}
           onClick={increaseYear}
           disabled={nextMonthButtonDisabled}
           aria-label={nextMonthAriaLabel}
@@ -245,7 +254,8 @@ export default function DDatePickerHeaderSelector(
         <DButtonIcon
           icon={iconPrev || chevronLeft}
           size={iconSize}
-          variant="link"
+          variant={variant}
+          color={color}
           onClick={decreaseMonth}
           disabled={prevMonthButtonDisabled}
           aria-label={prevMonthAriaLabel}
@@ -267,7 +277,8 @@ export default function DDatePickerHeaderSelector(
         <DButtonIcon
           icon={iconNext || chevronRight}
           size={iconSize}
-          variant="link"
+          variant={variant}
+          color={color}
           onClick={increaseMonth}
           disabled={nextMonthButtonDisabled}
           aria-label={nextMonthAriaLabel}

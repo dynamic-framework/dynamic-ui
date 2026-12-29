@@ -1,4 +1,6 @@
+import type { ComponentProps } from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import DDatePicker from './DDatePicker';
 
 it('should render datepicker', () => {
@@ -94,6 +96,83 @@ describe('<DDatePicker /> field props', () => {
     const field = screen.getByRole('textbox');
     expect(field).toHaveAttribute('aria-describedby', 'nota');
     expect(field).toHaveAttribute('aria-invalid', 'true');
+  });
+});
+
+describe('<DDatePicker /> header props', () => {
+  async function openCalendar(props: ComponentProps<typeof DDatePicker>) {
+    render(<DDatePicker inputLabel="Fecha" onChange={jest.fn()} {...props} />);
+    await userEvent.setup().click(screen.getByRole('textbox'));
+  }
+
+  const headerButton = (name: string) => screen.getByRole('button', { name });
+
+  it('should render iconHeaderPrev on the previous button', async () => {
+    await openCalendar({ iconHeaderPrev: 'ArrowLeft' });
+
+    expect(headerButton('decrease month').querySelector('.lucide-arrow-left')).toBeInTheDocument();
+    // The other button keeps the icon of the context.
+    expect(headerButton('increase month').querySelector('.lucide-chevron-right')).toBeInTheDocument();
+  });
+
+  it('should render iconHeaderNext on the next button', async () => {
+    await openCalendar({ iconHeaderNext: 'ArrowRight' });
+
+    expect(headerButton('increase month').querySelector('.lucide-arrow-right')).toBeInTheDocument();
+    expect(headerButton('decrease month').querySelector('.lucide-chevron-left')).toBeInTheDocument();
+  });
+
+  it('should dress the header buttons with headerButtonVariant', async () => {
+    await openCalendar({ headerButtonVariant: 'outline' });
+
+    expect(headerButton('decrease month')).toHaveClass('btn-outline-primary');
+    expect(headerButton('increase month')).toHaveClass('btn-outline-primary');
+  });
+
+  it('should dress the header buttons with headerButtonColor', async () => {
+    await openCalendar({ headerButtonColor: 'secondary' });
+
+    expect(headerButton('decrease month')).toHaveClass('btn-link-secondary');
+    expect(headerButton('increase month')).toHaveClass('btn-link-secondary');
+  });
+
+  // The header renders a different branch per calendar, and each one draws its
+  // own pair of buttons.
+  it.each([
+    ['day', {}, 'decrease month', 'increase month'],
+    ['month', { showMonthYearPicker: true }, 'decrease month', 'increase month'],
+    ['quarter', { showQuarterYearPicker: true }, 'decrease month', 'increase month'],
+    ['year', { showYearPicker: true }, 'decrease year', 'increase year'],
+  ])('should apply them in the %s calendar', async (_, picker, prev, next) => {
+    await openCalendar({
+      ...picker,
+      iconHeaderPrev: 'ArrowLeft',
+      iconHeaderNext: 'ArrowRight',
+      headerButtonVariant: 'outline',
+      headerButtonColor: 'secondary',
+    });
+
+    expect(headerButton(prev).querySelector('.lucide-arrow-left')).toBeInTheDocument();
+    expect(headerButton(prev)).toHaveClass('btn-outline-secondary');
+    expect(headerButton(next).querySelector('.lucide-arrow-right')).toBeInTheDocument();
+    expect(headerButton(next)).toHaveClass('btn-outline-secondary');
+  });
+
+  it('should leave the header as it was without these props', async () => {
+    await openCalendar({});
+
+    const prev = headerButton('decrease month');
+    const next = headerButton('increase month');
+    expect(prev).toHaveClass('btn-link-primary');
+    expect(next).toHaveClass('btn-link-primary');
+    expect(prev.querySelector('.lucide-chevron-left')).toBeInTheDocument();
+    expect(next.querySelector('.lucide-chevron-right')).toBeInTheDocument();
+  });
+
+  it('should show timeInputLabel next to the time field', async () => {
+    await openCalendar({ showTimeInput: true, timeInputLabel: 'Hora' });
+
+    expect(screen.getByText('Hora')).toBeInTheDocument();
   });
 });
 
