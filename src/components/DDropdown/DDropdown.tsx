@@ -2,6 +2,7 @@
 import {
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -9,6 +10,7 @@ import { createPortal } from 'react-dom';
 import classNames from 'classnames';
 import DButtonIcon from '../DButtonIcon';
 import DIcon from '../DIcon';
+import useMenuKeyboardNavigation from '../../hooks/useMenuKeyboardNavigation';
 
 export type DropdownAction = {
   onClick?: () => void;
@@ -260,10 +262,41 @@ export default function DDropdown(
   const toggleRef = useRef<HTMLDivElement>(null);
   // Ref on the rendered <ul> — used to measure its size and for outside-click detection.
   const menuRef = useRef<HTMLUListElement>(null);
+  // Indexes of the actions that can take focus: `role="menu"` moves focus
+  // only between enabled items, skipping dividers and disabled actions.
+  const focusableIndexes = useMemo(() => actions.reduce<number[]>((acc, action, index) => {
+    if (!action.isDivider && !action.disabled) acc.push(index);
+    return acc;
+  }, []), [actions]);
+
+  const resetCoords = useCallback(() => setCoords(null), []);
+
+  // Keyboard interaction of the menu button pattern (`role="menu"`): see
+  // `useMenuKeyboardNavigation`. Focus can only move into the menu once it
+  // has been measured: before that it renders with `visibility: hidden`.
+  const {
+    getItemProps,
+    menuProps,
+    triggerProps,
+    closeMenu,
+  } = useMenuKeyboardNavigation({
+    open,
+    setOpen,
+    focusableIndexes,
+    menuRef,
+    triggerRef: toggleRef,
+    canFocusItems: !!coords,
+    onBeforeOpen: resetCoords,
+  });
 
   const toggle = () => {
+    if (open) {
+      // Through the hook, so the roving tab stop resets with the menu.
+      closeMenu();
+      return;
+    }
     setCoords(null);
-    setOpen((prev) => !prev);
+    setOpen(true);
   };
 
   // Measures the toggle + menu and (re)computes fixed, pixel-perfect coords
@@ -397,22 +430,28 @@ export default function DDropdown(
       role="menu"
       className={classNames('dropdown-menu p-2', { show: open }, classNameMenu)}
       style={menuStyle}
+      onKeyDown={menuProps.onKeyDown}
     >
       {actions.map((action, index) => {
         if (action.isDivider) {
-          return <hr key={index} className="dropdown-divider" />;
+          return <li key={index} role="separator" className="dropdown-divider" />;
         }
         return (
-          <li key={index}>
+          <li key={index} role="none">
             {action.href ? (
               <a
+                {...getItemProps(index)}
+                role="menuitem"
                 className={getItemClass(action)}
                 href={action.href}
+                aria-disabled={action.disabled || undefined}
                 onClick={(e) => {
                   if (action.disabled) {
                     e.preventDefault();
                   } else {
-                    setOpen(false);
+                    // `detail === 0` means the click came from Enter or
+                    // Space, so focus goes back to the toggle.
+                    closeMenu(e.detail === 0);
                   }
                 }}
               >
@@ -421,12 +460,14 @@ export default function DDropdown(
               </a>
             ) : (
               <button
+                {...getItemProps(index)}
+                role="menuitem"
                 className={getItemClass(action)}
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
                   if (!action.disabled) {
                     action.onClick?.();
-                    setOpen(false);
+                    closeMenu(e.detail === 0);
                   }
                 }}
                 disabled={action.disabled}
@@ -442,9 +483,16 @@ export default function DDropdown(
   );
 
   return (
+    /* The wrapper is not a control: it only delegates the keys pressed on the
+       toggle (which may be rendered by the consumer through `dropdownToggle`,
+       so no props can be injected into it) to the menu. */
+    /* eslint-disable-next-line jsx-a11y/no-static-element-interactions */
     <div
       ref={toggleRef}
       className={classNames(`dropdown drop-${resolvedSide} d-inline-block`, className)}
+      onKeyDown={triggerProps.onKeyDown}
+      onMouseDown={triggerProps.onMouseDown}
+      onClickCapture={triggerProps.onClick}
     >
       {ToggleElement}
       {open && (asPortal ? createPortal(menuItems, document.body) : menuItems)}

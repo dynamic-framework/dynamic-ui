@@ -6,6 +6,7 @@ import {
   render,
   screen,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ComponentProps } from 'react';
 import DDropdown from '.';
 
@@ -794,5 +795,226 @@ describe('<DDropdown />', () => {
     const dropdown = container.querySelector('.dropdown');
     expect(dropdown).toHaveClass('d-inline-block');
     expect(dropdown).not.toHaveAttribute('style');
+  });
+  describe('keyboard interaction', () => {
+    // `role="menu"` promises the menu button pattern: Escape, arrow keys,
+    // Home/End and focus moving into the menu when it opens from the keyboard.
+    const menuActions: ComponentProps<typeof DDropdown>['actions'] = [
+      { label: 'Edit', onClick: () => {} },
+      { label: 'Archived', disabled: true, onClick: () => {} },
+      { label: 'Separator', isDivider: true },
+      { label: 'Delete', onClick: () => {} },
+    ];
+
+    const getToggle = () => screen.getByLabelText('Toggle Dropdown');
+    const getItem = (name: string) => screen.getByRole('menuitem', { name });
+
+    it('should expose menuitem and separator roles', () => {
+      render(<DDropdown actions={menuActions} />);
+
+      fireEvent.click(getToggle());
+
+      expect(screen.getAllByRole('menuitem')).toHaveLength(3);
+      expect(screen.getByRole('separator')).toHaveClass('dropdown-divider');
+      // The separator must be a child of the list, not a stray <hr />.
+      expect(screen.getByRole('separator').tagName).toBe('LI');
+    });
+
+    it('should expose a single tab stop on the first enabled action', () => {
+      render(<DDropdown actions={menuActions} />);
+
+      fireEvent.click(getToggle());
+
+      expect(getItem('Edit')).toHaveAttribute('tabindex', '0');
+      expect(getItem('Delete')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('should move focus to the first enabled action when opened with Enter', async () => {
+      const user = userEvent.setup();
+      render(<DDropdown actions={menuActions} />);
+
+      await user.tab();
+      expect(getToggle()).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+
+      expect(getItem('Edit')).toHaveFocus();
+    });
+
+    it('should not move focus into the menu when opened with the pointer', async () => {
+      const user = userEvent.setup();
+      render(<DDropdown actions={menuActions} />);
+
+      await user.click(getToggle());
+
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      expect(getToggle()).toHaveFocus();
+    });
+
+    it('should open with ArrowDown on the first action and with ArrowUp on the last one', async () => {
+      const user = userEvent.setup();
+      const { unmount } = render(<DDropdown actions={menuActions} />);
+
+      await user.tab();
+      await user.keyboard('{ArrowDown}');
+      expect(getItem('Edit')).toHaveFocus();
+
+      unmount();
+      render(<DDropdown actions={menuActions} />);
+
+      await user.tab();
+      await user.keyboard('{ArrowUp}');
+      expect(getItem('Delete')).toHaveFocus();
+    });
+
+    it('should cycle focus with the arrow keys, skipping disabled actions', async () => {
+      const user = userEvent.setup();
+      render(<DDropdown actions={menuActions} />);
+
+      await user.tab();
+      await user.keyboard('{ArrowDown}');
+      expect(getItem('Edit')).toHaveFocus();
+
+      // 'Archived' is disabled, so it is skipped.
+      await user.keyboard('{ArrowDown}');
+      expect(getItem('Delete')).toHaveFocus();
+
+      // Wraps around to the first one.
+      await user.keyboard('{ArrowDown}');
+      expect(getItem('Edit')).toHaveFocus();
+
+      await user.keyboard('{ArrowUp}');
+      expect(getItem('Delete')).toHaveFocus();
+    });
+
+    it('should move focus to the first and last action with Home and End', async () => {
+      const user = userEvent.setup();
+      render(<DDropdown actions={menuActions} />);
+
+      await user.tab();
+      await user.keyboard('{ArrowDown}');
+
+      await user.keyboard('{End}');
+      expect(getItem('Delete')).toHaveFocus();
+
+      await user.keyboard('{Home}');
+      expect(getItem('Edit')).toHaveFocus();
+    });
+
+    it('should close with Escape and return focus to the toggle', async () => {
+      const user = userEvent.setup();
+      render(<DDropdown actions={menuActions} />);
+
+      await user.tab();
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(getToggle()).toHaveFocus();
+    });
+
+    it('should close with Escape pressed on the toggle', async () => {
+      const user = userEvent.setup();
+      render(<DDropdown actions={menuActions} />);
+
+      await user.click(getToggle());
+      await user.keyboard('{Escape}');
+
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(getToggle()).toHaveFocus();
+    });
+
+    it('should leave the menu with Tab and return focus to the toggle', async () => {
+      const user = userEvent.setup();
+      render(<DDropdown actions={menuActions} />);
+
+      await user.tab();
+      await user.keyboard('{ArrowDown}');
+
+      await user.tab();
+
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(getToggle()).toHaveFocus();
+    });
+
+    it('should close a portal menu opened with the pointer when Tab is pressed', async () => {
+      // Focus never entered the menu, so the toggle is the one that sees the
+      // Tab: leaving the menu open would strand it at the end of <body>
+      // while focus walks the rest of the page.
+      const user = userEvent.setup();
+      render(<DDropdown actions={menuActions} asPortal />);
+
+      await user.click(getToggle());
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+
+      await user.keyboard('{Tab}');
+
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(getToggle()).toHaveFocus();
+    });
+
+    it('should run the action, close the menu and return focus to the toggle on Enter', async () => {
+      const user = userEvent.setup();
+      const onClick = jest.fn();
+      render(
+        <DDropdown
+          actions={[
+            { label: 'Edit', onClick },
+            { label: 'Delete', onClick: () => {} },
+          ]}
+        />,
+      );
+
+      await user.tab();
+      await user.keyboard('{ArrowDown}');
+      await user.keyboard('{Enter}');
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(getToggle()).toHaveFocus();
+    });
+
+    it('should move focus into the portal menu when opened with the keyboard', async () => {
+      const user = userEvent.setup();
+      render(<DDropdown actions={menuActions} asPortal />);
+
+      await user.tab();
+      await user.keyboard('{ArrowDown}');
+
+      const item = getItem('Edit');
+      expect(document.body.contains(screen.getByRole('menu'))).toBe(true);
+      expect(item).toHaveFocus();
+
+      // And Escape brings focus back to the toggle, which the tab order no
+      // longer reaches from the menu rendered at the end of <body>.
+      await user.keyboard('{Escape}');
+      expect(getToggle()).toHaveFocus();
+    });
+
+    it('should work with a custom toggle', async () => {
+      const user = userEvent.setup();
+      render(
+        <DDropdown
+          actions={menuActions}
+          dropdownToggle={({ toggle }) => (
+            <button type="button" onClick={toggle}>
+              Custom Toggle
+            </button>
+          )}
+        />,
+      );
+
+      const toggle = screen.getByRole('button', { name: 'Custom Toggle' });
+      await user.tab();
+      expect(toggle).toHaveFocus();
+
+      await user.keyboard('{ArrowDown}');
+      expect(getItem('Edit')).toHaveFocus();
+
+      await user.keyboard('{Escape}');
+      expect(toggle).toHaveFocus();
+    });
   });
 });

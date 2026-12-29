@@ -18,6 +18,22 @@ The dropdown automatically adjusts its position depending on the available space
 
 ---
 
+## Keyboard interaction
+
+The menu follows the menu button pattern (\`role="menu"\` with \`role="menuitem"\` items and \`role="separator"\` dividers):
+
+| Key | Behavior |
+| --- | -------- |
+| \`Enter\` / \`Space\` | Opens the menu and moves focus to the first enabled action |
+| \`ArrowDown\` / \`ArrowUp\` | Opens the menu on the first/last action, or moves focus between the enabled actions (disabled actions and dividers are skipped, and focus wraps around) |
+| \`Home\` / \`End\` | Moves focus to the first/last enabled action |
+| \`Escape\` | Closes the menu and returns focus to the toggle |
+| \`Tab\` | Closes the menu and returns focus to the toggle, from where tabbing continues (the open menu is a single tab stop, as the pattern requires) |
+
+Opening the menu with the pointer leaves focus on the toggle.
+
+---
+
 ## Props
 
 | Prop            | Type                              | Description |
