@@ -48,7 +48,10 @@ Ideal for **banking**, **insurance**, and **financial** applications.
     },
     texts: {
       control: 'object',
-      description: 'Customizable texts for labels, buttons, and messages.',
+      description: 'Customizable texts for labels, buttons, and messages. `countdown` '
+        + '(`(secondsLeft) => string`) writes the countdown line and `pinAriaLabel` '
+        + '(`(index, total) => string`) names each code field, the two texts that are not '
+        + 'plain strings because their word order changes with the language.',
       table: { category: 'Content' },
     },
     className: {

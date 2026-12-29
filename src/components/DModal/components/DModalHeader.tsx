@@ -19,6 +19,8 @@ type Props =
 & FamilyIconProps
 & PropsWithChildren<{
   showCloseButton?: boolean;
+  /** Accessible name of the close button. */
+  closeAriaLabel?: string;
   icon?: string;
   iconMaterialStyle?: boolean;
   /**
@@ -31,6 +33,7 @@ type Props =
 export default function DModalHeader(
   {
     showCloseButton,
+    closeAriaLabel = 'Close',
     onClose,
     children,
     className,
@@ -97,7 +100,7 @@ export default function DModalHeader(
           <button
             type="button"
             className="d-close"
-            aria-label="Close"
+            aria-label={closeAriaLabel}
             onClick={onClose}
           >
             <DIcon

@@ -43,6 +43,8 @@ export type DropdownAlignment = 'start' | 'end' | 'center';
 type Props = {
   actions: DropdownAction[];
   dropdownToggle?: ((props: { open: boolean, toggle: () => void }) => React.ReactNode);
+  /** Accessible name of the default toggle. Ignored with `dropdownToggle`. */
+  toggleAriaLabel?: string;
   className?: string;
   classNameMenu?: string;
   asPortal?: boolean;
@@ -241,6 +243,7 @@ export default function DDropdown(
   {
     actions,
     dropdownToggle,
+    toggleAriaLabel = 'Toggle Dropdown',
     className,
     classNameMenu,
     asPortal = false,
@@ -391,7 +394,7 @@ export default function DDropdown(
       <DButtonIcon
         variant="link"
         stopPropagationEnabled={false}
-        aria-label="Toggle Dropdown"
+        aria-label={toggleAriaLabel}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}

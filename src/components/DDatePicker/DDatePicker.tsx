@@ -59,6 +59,10 @@ type Props =
   iconHeaderSize?: ComponentSize;
   headerPrevMonthAriaLabel?: string;
   headerNextMonthAriaLabel?: string;
+  /** Accessible name of the previous-year button, used by the year picker. */
+  headerPrevYearAriaLabel?: string;
+  /** Accessible name of the next-year button, used by the year picker. */
+  headerNextYearAriaLabel?: string;
   headerButtonVariant?: ButtonVariant;
   headerButtonColor?: ComponentColor;
   minYearSelect?: number;
@@ -89,6 +93,8 @@ export default function DDatePicker(
     iconInput,
     headerPrevMonthAriaLabel,
     headerNextMonthAriaLabel,
+    headerPrevYearAriaLabel,
+    headerNextYearAriaLabel,
     invalid = false,
     valid = false,
     renderCustomHeader: renderCustomHeaderProp,
@@ -135,6 +141,8 @@ export default function DDatePicker(
       monthsShown={props.monthsShown}
       prevMonthAriaLabel={headerPrevMonthAriaLabel}
       nextMonthAriaLabel={headerNextMonthAriaLabel}
+      prevYearAriaLabel={headerPrevYearAriaLabel}
+      nextYearAriaLabel={headerNextYearAriaLabel}
       iconSize={iconHeaderSize}
       minYearSelect={minYearSelect}
       maxYearSelect={maxYearSelect}
@@ -146,6 +154,8 @@ export default function DDatePicker(
   ), [
     headerPrevMonthAriaLabel,
     headerNextMonthAriaLabel,
+    headerPrevYearAriaLabel,
+    headerNextYearAriaLabel,
     iconHeaderSize,
     minYearSelect,
     maxYearSelect,

@@ -114,6 +114,18 @@ const meta = {
       type: 'string',
       table: { category: 'Content' },
     },
+    headerPrevYearAriaLabel: {
+      control: 'text',
+      type: 'string',
+      description: 'Accessible name of the previous-year button, used by the year picker',
+      table: { category: 'Content' },
+    },
+    headerNextYearAriaLabel: {
+      control: 'text',
+      type: 'string',
+      description: 'Accessible name of the next-year button, used by the year picker',
+      table: { category: 'Content' },
+    },
     headerButtonColor: {
       control: 'text',
       type: 'string',
