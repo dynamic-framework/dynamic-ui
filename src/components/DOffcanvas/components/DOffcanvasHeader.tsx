@@ -57,21 +57,17 @@ export default function DOffcanvasHeader(
 
   // Un header sin título —el que solo trae el botón de cerrar— no se adjudica
   // el id: dejaría un contenedor vacío con el id del título, y el diálogo
-  // acabaría apuntando su `aria-labelledby` a algo que no nombra nada. El
-  // diálogo se entera aquí, antes de que el id llegue al DOM.
-  const { labelId, setLabelled } = useContext(DOffcanvasLabelContext);
+  // acabaría apuntando su `aria-labelledby` a algo que no nombra nada.
+  const labelId = useContext(DOffcanvasLabelContext);
   const hasTitle = hasLabelContent(children);
-  useLayoutEffect(() => {
-    setLabelled?.(hasTitle);
-    // Al desmontarse el header, el diálogo vuelve a quedar sin su título.
-    return () => setLabelled?.(false);
-  }, [hasTitle, setLabelled]);
 
   // El contenedor de children toma el id del título salvo que el consumidor ya
-  // lo haya puesto en un descendiente; así no hay ids duplicados. El observer
-  // cubre los títulos que añaden o quitan ese id por su propio estado.
+  // lo haya puesto en un descendiente; así no hay ids duplicados. Lo toma ya en
+  // el render, y no al montarse, para que DOffcanvas encuentre el título en el
+  // DOM en el mismo commit; el efecto solo se lo quita si el id estaba abajo.
+  // El observer cubre los títulos que añaden o quitan ese id por su cuenta.
   const titleRef = useRef<HTMLDivElement>(null);
-  const [labelOnWrapper, setLabelOnWrapper] = useState(false);
+  const [labelOnWrapper, setLabelOnWrapper] = useState(hasTitle);
   useLayoutEffect(() => {
     const title = titleRef.current;
     if (!labelId || !hasTitle || !title) {

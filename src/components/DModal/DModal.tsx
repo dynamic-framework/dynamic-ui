@@ -15,6 +15,7 @@ import { PREFIX_BS } from '../config';
 import DPortalStack from '../../contexts/portal/DPortalStack';
 import { registerPortalStack } from '../../contexts/portal/portalStackRegistry';
 import getKeyboardFocusableElements from '../../utils/getKeyboardFocusableElements';
+import givesAccessibleName from '../../utils/givesAccessibleName';
 import warnUnnamedDialog from '../../utils/warnUnnamedDialog';
 import DModalHeader from './components/DModalHeader';
 import DModalLabelContext from './components/DModalLabelContext';
@@ -79,27 +80,17 @@ function DModal(
   // el navegador resolvería con el del header, que puede estar vacío.
   const headerOwnsLabel = !ariaLabel && !ariaLabelledby;
 
-  // El título puede venir de dos sitios, y el diálogo solo declara
-  // `aria-labelledby` si alguno lo da: un atributo colgado —sin header— o
-  // apuntando a un contenedor vacío —un header que solo cierra— no nombra
-  // nada, y se anuncia igual que no declarar nada.
+  // El diálogo solo declara `aria-labelledby` si hay de verdad un título con
+  // ese id: un atributo colgado —sin header— o apuntando a un contenedor vacío
+  // —un header que solo cierra— no nombra nada, y se anuncia igual que no
+  // declarar nada.
   //
-  // El header lo dice por contexto, de forma síncrona. Un título puesto fuera
-  // de él, con ese mismo id —el cuerpo de un diálogo sin header—, se busca en
-  // el DOM: tiene que existir y tener texto. El observer cubre los que llegan
-  // o se van después.
-  const [headerTitled, setHeaderTitled] = useState(false);
-  const [domTitled, setDomTitled] = useState(false);
-  const hasTitle = headerTitled || domTitled;
+  // Se mira el DOM y no los hijos, porque el título puede estar en el header,
+  // que se adjudica el id solo, o donde el consumidor lo ponga con ese id —el
+  // cuerpo de un diálogo sin header—; y porque unos hijos que renderizan nada
+  // dejarían un contenedor vacío que desde fuera parece un título.
+  const [hasTitle, setHasTitle] = useState(false);
   const hasTitleRef = useRef(false);
-  hasTitleRef.current = hasTitle;
-  const setLabelled = useCallback((labelled: boolean) => {
-    setHeaderTitled(labelled);
-  }, []);
-  const labelContext = useMemo(() => ({
-    labelId: headerOwnsLabel ? labelId : undefined,
-    setLabelled,
-  }), [headerOwnsLabel, labelId, setLabelled]);
 
   // Foco inicial: el contenedor recibe el foco al montar, salvo que ya esté
   // dentro (un hijo con autoFocus).
@@ -114,13 +105,16 @@ function DModal(
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!headerOwnsLabel || !dialog) {
-      setDomTitled(false);
+      hasTitleRef.current = false;
+      setHasTitle(false);
       return undefined;
     }
     const update = () => {
       const title = Array.from(dialog.querySelectorAll('[id]'))
         .find((element) => element.id === labelId);
-      setDomTitled(!!title?.textContent?.trim());
+      const titled = givesAccessibleName(title);
+      hasTitleRef.current = titled;
+      setHasTitle(titled);
     };
     update();
     const observer = new MutationObserver(update);
@@ -129,7 +123,9 @@ function DModal(
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['id'],
+      // Nombrar no es solo poner texto: el título puede cambiar su propio
+      // `aria-label`, o el `alt` de la imagen que lo compone.
+      attributeFilter: ['id', 'aria-label', 'aria-labelledby', 'alt'],
     });
     return () => observer.disconnect();
   }, [headerOwnsLabel, labelId]);
@@ -145,16 +141,12 @@ function DModal(
     if (process.env.NODE_ENV === 'production' || ariaLabel || ariaLabelledby) {
       return undefined;
     }
-    // Un microtask más tarde, no aquí mismo: React vacía los efectos pasivos
-    // antes del re-render que provoca el header al avisar de su título, así
-    // que comprobar ahora delataría diálogos que sí tienen nombre.
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled && !hasTitleRef.current) {
-        warnUnnamedDialog('DModal', name);
-      }
-    });
-    return () => { cancelled = true; };
+    // El efecto de capa de arriba ya buscó el título, en este mismo commit,
+    // así que la ref tiene la respuesta.
+    if (!hasTitleRef.current) {
+      warnUnnamedDialog('DModal', name);
+    }
+    return undefined;
     // Solo al montar: un título que llegue después no cambia que el diálogo
     // abrió sin nombre.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -229,7 +221,7 @@ function DModal(
     >
       <div className={classNames(generateModalDialogClasses)}>
         <div className="modal-content">
-          <DModalLabelContext.Provider value={labelContext}>
+          <DModalLabelContext.Provider value={headerOwnsLabel ? labelId : undefined}>
             {children}
           </DModalLabelContext.Provider>
         </div>

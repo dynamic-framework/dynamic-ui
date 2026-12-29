@@ -713,7 +713,7 @@ describe('<DOffcanvas />', () => {
       expect(dialog()).toHaveAccessibleName('Mi título');
     });
 
-    it('vuelve a quedar sin aria-labelledby si el título desaparece', () => {
+    it('vuelve a quedar sin aria-labelledby si el título desaparece', async () => {
       const { rerender } = render(
         <DOffcanvas name="myDialog">
           <DOffcanvas.Header>Mi título</DOffcanvas.Header>
@@ -727,7 +727,8 @@ describe('<DOffcanvas />', () => {
         </DOffcanvas>,
       );
 
-      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+      // El título que se va lo ve el observer, no el render.
+      await waitFor(() => expect(dialog()).not.toHaveAttribute('aria-labelledby'));
     });
 
     it('nombra el diálogo con un título en el cuerpo, sin header', () => {
@@ -761,6 +762,75 @@ describe('<DOffcanvas />', () => {
 
       await waitFor(() => expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel'));
       expect(dialog()).toHaveAccessibleName('Título tardío');
+    });
+
+    // Un título puede nombrar sin texto: su propio `aria-label`, o el `alt` de
+    // la imagen que lo compone. Mirar solo el texto lo daría por vacío.
+    it('toma un título que nombra con aria-label, sin texto', () => {
+      render(
+        <DOffcanvas name="myDialog">
+          <DOffcanvas.Body>
+            {/* Sin texto a propósito: el nombre lo da su aria-label. */}
+            {/* eslint-disable-next-line jsx-a11y/heading-has-content */}
+            <h2 id="myDialogLabel" aria-label="Ajustes" />
+          </DOffcanvas.Body>
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+      expect(dialog()).toHaveAccessibleName('Ajustes');
+    });
+
+    it('toma un título compuesto por una imagen con alt', () => {
+      render(
+        <DOffcanvas name="myDialog">
+          <DOffcanvas.Body>
+            <span id="myDialogLabel"><img src="/logo.svg" alt="Ajustes" /></span>
+          </DOffcanvas.Body>
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+    });
+
+    // `hasLabelContent` da por bueno cualquier elemento, también uno que
+    // renderiza nada: el header se adjudicaría el id sobre un contenedor vacío.
+    it('no declara aria-labelledby con un título que renderiza nada', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      function EmptyTitle() {
+        return null;
+      }
+
+      render(
+        <DOffcanvas name="emptyTitleDialog">
+          <DOffcanvas.Header><EmptyTitle /></DOffcanvas.Header>
+          <DOffcanvas.Body>Cuerpo</DOffcanvas.Body>
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('has no accessible name'));
+      warn.mockRestore();
+    });
+
+    it('deja de declararlo si el título del header se vacía', async () => {
+      function ShrinkingTitle() {
+        const [titled, setTitled] = useState(true);
+        return (
+          <>
+            <button type="button" onClick={() => setTitled(false)}>Vaciar</button>
+            <DOffcanvas name="myDialog">
+              <DOffcanvas.Header>{titled ? 'Mi título' : null}</DOffcanvas.Header>
+            </DOffcanvas>
+          </>
+        );
+      }
+      render(<ShrinkingTitle />);
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+
+      await userEvent.setup().click(screen.getByText('Vaciar'));
+
+      await waitFor(() => expect(dialog()).not.toHaveAttribute('aria-labelledby'));
     });
 
     it('nombra el diálogo con ariaLabel, sin header', () => {
