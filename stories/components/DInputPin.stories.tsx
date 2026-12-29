@@ -79,6 +79,13 @@ same page never share an id and each label activates its own first character.
       type: 'string',
       table: { category: 'Content' },
     },
+    inputAriaLabel: {
+      control: false,
+      description: 'Builds the accessible name of each character input from its 1-based position '
+        + 'and the total, `(index, total) => string`. Without it the name is `<aria-label> N of M`, '
+        + 'whose word order is English.',
+      table: { category: 'Content', type: { summary: '(index: number, total: number) => string' } },
+    },
     type: {
       control: 'select',
       options: ['number', 'text', 'tel'],
