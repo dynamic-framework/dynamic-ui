@@ -103,6 +103,33 @@ describe('<DDropdown />', () => {
     expect(container.querySelector('[role="menu"]')).not.toBe(menu);
   });
 
+  describe('the place of the menu on the z axis (#1468)', () => {
+    it('should leave the z-index to the stylesheet', () => {
+      render(<DDropdown actions={baseActions} />);
+      fireEvent.click(screen.getByLabelText('Toggle Dropdown'));
+
+      const menu = screen.getByRole('menu');
+      // Written in line it always won over the stylesheet, and a menu drawn
+      // in the body ended up behind the panel that held it.
+      expect(menu.style.zIndex).toBe('');
+      expect(menu).toHaveClass('d-dropdown-menu');
+    });
+
+    it('should mark the menu of asPortal, which is the one drawn in the body', () => {
+      render(<DDropdown actions={baseActions} asPortal />);
+      fireEvent.click(screen.getByLabelText('Toggle Dropdown'));
+
+      expect(screen.getByRole('menu')).toHaveClass('d-dropdown-menu-portal');
+    });
+
+    it('should not mark it without asPortal, where it stays inside the trigger', () => {
+      render(<DDropdown actions={baseActions} />);
+      fireEvent.click(screen.getByLabelText('Toggle Dropdown'));
+
+      expect(screen.getByRole('menu')).not.toHaveClass('d-dropdown-menu-portal');
+    });
+  });
+
   it('should close portal menu on outside click', () => {
     render(
       <DDropdown actions={baseActions} asPortal />,

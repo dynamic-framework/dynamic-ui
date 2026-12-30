@@ -405,6 +405,10 @@ export default function DDropdown(
 
   // Until the first measurement is available, keep the menu off-screen but
   // measurable (visibility: hidden preserves layout, unlike display: none).
+  //
+  // No `zIndex` here: it comes from `.d-dropdown-menu` in the stylesheet,
+  // where the rest of the scale lives. Written in line it always won, and a
+  // menu with `asPortal` was drawn behind the very panel that held it.
   const menuStyle: React.CSSProperties = coords
     ? {
       position: 'fixed',
@@ -413,7 +417,6 @@ export default function DDropdown(
       minWidth: coords.minWidth,
       maxHeight: coords.maxHeight,
       overflowY: 'auto',
-      zIndex: 1050,
       transform: 'none',
       visibility: 'visible',
     }
@@ -423,7 +426,6 @@ export default function DDropdown(
       left: 0,
       visibility: 'hidden',
       pointerEvents: 'none',
-      zIndex: 1050,
       transform: 'none',
     };
 
@@ -431,7 +433,11 @@ export default function DDropdown(
     <ul
       ref={menuRef}
       role="menu"
-      className={classNames('dropdown-menu p-2', { show: open }, classNameMenu)}
+      className={classNames(
+        'dropdown-menu d-dropdown-menu p-2',
+        { show: open, 'd-dropdown-menu-portal': asPortal },
+        classNameMenu,
+      )}
       style={menuStyle}
       onKeyDown={menuProps.onKeyDown}
     >

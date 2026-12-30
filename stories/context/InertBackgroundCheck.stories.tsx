@@ -205,8 +205,10 @@ function Drawer({ name, payload }: PortalProps<Payloads['drawer']>) {
       <DOffcanvas.Header onClose={closePortal} showCloseButton>
         <h5 className="fw-semibold">{payload.title}</h5>
       </DOffcanvas.Header>
-      <DOffcanvas.Body>
+      <DOffcanvas.Body className="d-flex flex-column gap-3">
         <p className="mb-0">The modal underneath leaves the tree while this is up.</p>
+        {/* #1468: the menu is drawn in the body and has to paint over the drawer. */}
+        <DDropdown actions={DROPDOWN_ACTIONS} asPortal />
       </DOffcanvas.Body>
       <DOffcanvas.Footer className="justify-content-end">
         <DButton text="Close" onClick={closePortal} />
