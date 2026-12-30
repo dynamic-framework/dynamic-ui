@@ -72,6 +72,20 @@ function TwoProviders({ second }: { second: boolean }) {
   );
 }
 
+/** Two providers on the shared node, each with a panel of its own to open. */
+function TwoOpeners() {
+  return (
+    <>
+      <DContextProvider availablePortals={{ example: ExamplePortal }}>
+        <div data-testid="first-provider"><Opener /></div>
+      </DContextProvider>
+      <DContextProvider availablePortals={{ example: ExamplePortal }}>
+        <div data-testid="second-provider"><Opener /></div>
+      </DContextProvider>
+    </>
+  );
+}
+
 function renderWithPortals() {
   return render(
     <DContextProvider availablePortals={{ example: ExamplePortal }}>
@@ -289,6 +303,87 @@ describe('DPortalContextProvider', () => {
 
       fireEvent.click(screen.getByText('Close'));
       await waitFor(() => expect(document.body.style.overflow).toBe('unset'));
+    });
+  });
+
+  describe('with a portalName that is not a valid selector', () => {
+    it('mounts with a name such as "portal:billing"', () => {
+      // A `portalName` is a DOM id, where `:` is allowed; interpolated into a
+      // selector it reads as a pseudo-class and throws, and the effect that
+      // did it runs on every render, so the provider crashed on mount.
+      expect(() => render(
+        <DContextProvider portalName="portal:billing" availablePortals={{ example: ExamplePortal }}>
+          <Opener />
+        </DContextProvider>,
+      )).not.toThrow();
+
+      expect(document.getElementById('portal:billing')).not.toBeNull();
+    });
+
+    it('opens and closes a panel with that name', async () => {
+      render(
+        <DContextProvider portalName="portal:billing" availablePortals={{ example: ExamplePortal }}>
+          <Opener />
+        </DContextProvider>,
+      );
+
+      fireEvent.click(screen.getByText('Open'));
+      await screen.findByText('Portal content');
+
+      fireEvent.keyDown(window, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByText('Portal content')).not.toBeInTheDocument());
+    });
+  });
+
+  describe('with two providers each holding a panel on the shared node', () => {
+    it('leaves both live panels reachable', async () => {
+      render(<TwoOpeners />);
+      const [openFirst, openSecond] = screen.getAllByText('Open');
+
+      fireEvent.click(openFirst);
+      fireEvent.click(openSecond);
+      await act(async () => {});
+
+      // Each provider only knows its own stack: reading the panels from the
+      // shared node handed it the other one's, which it took for a panel
+      // below its top and marked inert — the other user's live dialog.
+      const panels = Array.from(document.querySelectorAll('.d-portal .portal'));
+      expect(panels).toHaveLength(2);
+      panels.forEach((panel) => expect(panel).not.toHaveAttribute('inert'));
+    });
+
+    it('does not give back the marks of the other one when it mounts with nothing open', async () => {
+      function StackedAndMaybeSecond({ second }: { second: boolean }) {
+        return (
+          <>
+            <DContextProvider availablePortals={{ example: ParentPortal, second: ExamplePortal }}>
+              <StackedOpener />
+            </DContextProvider>
+            {second && (
+              <DContextProvider availablePortals={{ example: ExamplePortal }}>
+                <span>Second provider</span>
+              </DContextProvider>
+            )}
+          </>
+        );
+      }
+
+      const { rerender } = render(<StackedAndMaybeSecond second={false} />);
+      fireEvent.click(screen.getByText('Open first'));
+      await screen.findByText('First portal');
+      fireEvent.click(screen.getByText('Open second'));
+      await act(async () => {});
+
+      const below = document.getElementById('example') as HTMLElement;
+      expect(below).toHaveAttribute('inert');
+
+      // The provider that mounts with nothing open used to clear the marks of
+      // the one that does have a stack, because both keyed them by the name
+      // of the node they share.
+      rerender(<StackedAndMaybeSecond second />);
+      await act(async () => {});
+
+      expect(below).toHaveAttribute('inert');
     });
   });
 
