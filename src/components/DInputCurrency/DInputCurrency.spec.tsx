@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import DInputCurrency from '.';
 import { DContextProvider } from '../../contexts';
 
@@ -246,6 +247,80 @@ describe('<DInputCurrency />', () => {
       render(<DInputCurrency value={5000000} maxValue={3000000} clamp={false} invalid={false} />);
       expect(screen.getByRole('textbox')).not.toHaveClass('is-invalid');
     });
+  });
+
+  describe('without value (uncontrolled)', () => {
+    it('keeps the typed amount on blur and shows it formatted', async () => {
+      const user = userEvent.setup();
+      const onChange = jest.fn();
+      render(<DInputCurrency label="Monto" onChange={onChange} />);
+
+      const input = screen.getByLabelText('Monto');
+      await user.type(input, '1500');
+      await user.tab();
+
+      expect(onChange).toHaveBeenLastCalledWith(1500);
+      expect(input).toHaveValue('1,500.00');
+    });
+
+    it('empties the field when the amount is deleted', async () => {
+      const user = userEvent.setup();
+      const onChange = jest.fn();
+      render(<DInputCurrency label="Monto" onChange={onChange} />);
+
+      const input = screen.getByLabelText('Monto');
+      await user.type(input, '1500');
+      await user.clear(input);
+      await user.tab();
+
+      expect(onChange).toHaveBeenLastCalledWith(undefined);
+      expect(input).toHaveValue('');
+    });
+
+    it('clamps the typed amount on blur and reports it', async () => {
+      const user = userEvent.setup();
+      const onChange = jest.fn();
+      render(
+        <DInputCurrency label="Monto" minValue={0} maxValue={100} onChange={onChange} />,
+      );
+
+      const input = screen.getByLabelText('Monto');
+      await user.type(input, '500');
+      await user.tab();
+
+      expect(onChange).toHaveBeenLastCalledWith(100);
+      expect(input).toHaveValue('100.00');
+    });
+
+    it('keeps an out-of-range amount and marks it invalid with clamp={false}', async () => {
+      const user = userEvent.setup();
+      const onChange = jest.fn();
+      render(
+        <DInputCurrency
+          label="Monto"
+          maxValue={100}
+          clamp={false}
+          onChange={onChange}
+        />,
+      );
+
+      const input = screen.getByLabelText('Monto');
+      await user.type(input, '500');
+      await user.tab();
+
+      expect(onChange).toHaveBeenLastCalledWith(500);
+      expect(input).toHaveValue('500.00');
+      expect(input).toHaveClass('is-invalid');
+    });
+  });
+
+  it('empties a controlled field when its value goes back to undefined', () => {
+    const { rerender } = render(<DInputCurrency label="Monto" value={1500} />);
+    const input = screen.getByLabelText('Monto');
+    expect(input).toHaveValue('1,500.00');
+
+    rerender(<DInputCurrency label="Monto" value={undefined} />);
+    expect(input).toHaveValue('');
   });
 
   it('clamps a value above maxValue on mount and reports it through onChange', () => {
