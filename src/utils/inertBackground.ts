@@ -67,13 +67,25 @@ function markedPanels(owner: string): HTMLElement[] {
  * page, and goes out of the tree with the rest of it.
  */
 function collectBackground(portalNode: Element | null): HTMLElement[] {
-  return Array.from(document.body.children).filter((child): child is HTMLElement => (
-    child instanceof HTMLElement
-    && child !== portalNode
-    && !child.classList.contains('d-portal')
-    && !(child.hasAttribute('data-floating-ui-portal') && child.childElementCount === 0)
-    && !child.hasAttribute('inert')
-  ));
+  function collect(parent: Element): HTMLElement[] {
+    return Array.from(parent.children).flatMap((child) => {
+      if (
+        !(child instanceof HTMLElement)
+        || child === portalNode
+        || child.classList.contains('d-portal')
+        || (child.hasAttribute('data-floating-ui-portal') && child.childElementCount === 0)
+        || child.hasAttribute('inert')
+      ) {
+        return [];
+      }
+      if ((portalNode && child.contains(portalNode)) || child.querySelector('.d-portal')) {
+        return collect(child);
+      }
+      return [child];
+    });
+  }
+
+  return collect(document.body);
 }
 
 function release(): void {
