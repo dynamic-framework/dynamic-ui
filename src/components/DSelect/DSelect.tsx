@@ -68,6 +68,11 @@ SelectProps<Option, IsMulti, Group>,
   hint?: string;
   invalid?: boolean;
   valid?: boolean;
+  /**
+   * Sizes the menu to its widest option (`width: max-content`) instead of to
+   * the control, so a long option is not wrapped over several lines. The
+   * control's width stays as the minimum.
+   */
   menuWithMaxContent?: boolean;
   floatingLabel?: boolean;
   onIconStartClick?: (value?: SelectProps<Option, IsMulti, Group>['defaultValue']) => void;
@@ -225,7 +230,11 @@ function DSelect<
             }),
             menu: (base) => ({
               ...base,
-              width: menuWithMaxContent ? 'max-context' : '100%',
+              // `max-content` makes the menu as wide as its widest option, on
+              // a single line. The control's width is the floor, so the menu
+              // is never narrower than the field it belongs to.
+              width: menuWithMaxContent ? 'max-content' : '100%',
+              minWidth: '100%',
               zIndex: 1000,
             }),
           }}
