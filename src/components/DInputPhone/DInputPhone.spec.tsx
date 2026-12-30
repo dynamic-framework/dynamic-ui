@@ -535,3 +535,53 @@ describe('<DInputPhone />', () => {
     });
   });
 });
+
+// #1445 — `aria-describedby` listed an id for the invalid/valid state, and no
+// element ever carried it: the description pointed nowhere.
+describe('<DInputPhone /> aria-describedby', () => {
+  const OPTIONS = [
+    { invalid: true },
+    { valid: true },
+    { hint: 'Required' },
+    { iconEnd: 'Check' },
+    { loading: true },
+    { inputEnd: 'kg' },
+  ];
+
+  // Every combination of the props above, built by folding each one into the
+  // combinations seen so far.
+  const COMBINATIONS = OPTIONS.reduce<Record<string, unknown>[]>(
+    (combinations, option) => [
+      ...combinations,
+      ...combinations.map((combination) => ({ ...combination, ...option })),
+    ],
+    [{}],
+  );
+
+  const describedIds = (input: HTMLElement | null) => (
+    input?.getAttribute('aria-describedby')?.split(' ').filter(Boolean) ?? []
+  );
+
+  it.each(COMBINATIONS.map((props) => [Object.keys(props).join(' + ') || 'nothing', props]))(
+    'only references ids that exist: %s',
+    (_, props) => {
+      const { container } = render(<DInputPhone id="field" label="Name" {...props} />);
+
+      const missing = describedIds(container.querySelector('input'))
+        .filter((id) => !document.getElementById(id));
+      expect(missing).toEqual([]);
+    },
+  );
+
+  it('does not set the attribute when there is nothing to reference', () => {
+    const { container } = render(<DInputPhone id="field" label="Name" invalid />);
+
+    expect(container.querySelector('input')).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('keeps the hint as the description of the field', () => {
+    const { container } = render(<DInputPhone id="field" label="Name" invalid hint="Required" />);
+
+    expect(container.querySelector('input')).toHaveAccessibleDescription('Required');
+  });
+});

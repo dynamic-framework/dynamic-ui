@@ -137,7 +137,6 @@ function DInput(
     [
       !!inputStart && `${id}InputStart`,
       !!iconStart && `${id}Start`,
-      (invalid || valid) && !iconEnd && !loading && `${id}State`,
       (iconEnd && !loading) && `${id}End`,
       loading && `${id}Loading`,
       !!inputEnd && `${id}InputEnd`,
@@ -149,8 +148,6 @@ function DInput(
     id,
     inputStart,
     iconStart,
-    invalid,
-    valid,
     iconEnd,
     loading,
     inputEnd,
