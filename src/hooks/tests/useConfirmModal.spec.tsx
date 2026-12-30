@@ -286,6 +286,7 @@ describe('useConfirmModal', () => {
       // `pointer-events: none`, which `fireEvent` ignores: what keeps the
       // second click from closing again is the guard in `close`, not the CSS.
       fireEvent.click(backdrop());
+      await act(async () => {});
 
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(onConfirm).not.toHaveBeenCalled();
