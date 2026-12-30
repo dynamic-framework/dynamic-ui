@@ -441,6 +441,71 @@ describe('<DButton />', () => {
     expect(btn).toBeDisabled();
   });
 
+  // #1438: these six props configure the button that `DInput` and `DSelect`
+  // render their icon as. Here the icons are drawn, so the props do nothing
+  // and are deprecated; what they must not do is reach the DOM.
+  describe('deprecated icon props', () => {
+    const deprecatedIconProps = {
+      iconStartDisabled: true,
+      iconStartAriaLabel: 'Start icon',
+      iconStartTabIndex: -1,
+      iconEndDisabled: true,
+      iconEndAriaLabel: 'End icon',
+      iconEndTabIndex: -1,
+    };
+
+    const iconAttributes = (element: HTMLElement) => element
+      .getAttributeNames()
+      .filter((name) => name.startsWith('icon'));
+
+    // The warning is checked here, on the first render of these props in the
+    // file: React only warns once per prop name, so a later test would pass
+    // whether or not the props reach the DOM.
+    it('leaves no icon attribute on the button and no warning from React', () => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      render(
+        <DButton
+          text="Send"
+          iconStart="ArrowLeft"
+          iconEnd="ArrowRight"
+          {...deprecatedIconProps}
+        />,
+      );
+
+      expect(iconAttributes(screen.getByRole('button'))).toEqual([]);
+      expect(error).not.toHaveBeenCalled();
+      error.mockRestore();
+    });
+
+    it('leaves no icon attribute on the anchor', () => {
+      render(
+        <DButton
+          text="Go"
+          href="/payments"
+          iconStart="ArrowLeft"
+          iconEnd="ArrowRight"
+          {...deprecatedIconProps}
+        />,
+      );
+
+      expect(iconAttributes(screen.getByRole('link'))).toEqual([]);
+    });
+
+    it('keeps drawing both icons', () => {
+      const { container } = render(
+        <DButton
+          text="Send"
+          iconStart="ArrowLeft"
+          iconEnd="ArrowRight"
+          {...deprecatedIconProps}
+        />,
+      );
+
+      expect(container.querySelectorAll('.d-icon')).toHaveLength(2);
+    });
+  });
+
   it('Should render soft variant in loading state', () => {
     const { container } = render(
       <DButton

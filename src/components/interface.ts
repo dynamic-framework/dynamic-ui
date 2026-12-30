@@ -56,6 +56,64 @@ export type EndIconProps = {
   iconEndMaterialStyle?: boolean;
 };
 
+/**
+ * Keys of `StartIconProps` and `EndIconProps` that configure the button the
+ * icon is rendered as.
+ */
+type IconButtonOnlyKey =
+  | 'iconStartDisabled'
+  | 'iconStartAriaLabel'
+  | 'iconStartTabIndex'
+  | 'iconEndDisabled'
+  | 'iconEndAriaLabel'
+  | 'iconEndTabIndex';
+
+/**
+ * The icon props of a component that draws its icons instead of rendering
+ * them as buttons — `DButton`, `DListGroup.Item`.
+ *
+ * `DInput`, `DSelect` and `DInputPhone` render the icon with `DButtonIcon`,
+ * and the six keys above configure that button. Where there is no button they
+ * have nothing to configure, so they are deprecated instead of removed: code
+ * that passes them today keeps compiling and the editor flags it. The
+ * components drop them rather than letting them reach the DOM.
+ */
+export type StaticIconProps =
+& Omit<StartIconProps, IconButtonOnlyKey>
+& Omit<EndIconProps, IconButtonOnlyKey>
+& {
+  /**
+   * @deprecated No effect: the icon is drawn, not rendered as a button, so
+   * there is nothing to disable. It will be removed in the next major version.
+   */
+  iconStartDisabled?: boolean;
+  /**
+   * @deprecated No effect: the icon is decorative here and takes no accessible
+   * name of its own. It will be removed in the next major version.
+   */
+  iconStartAriaLabel?: string;
+  /**
+   * @deprecated No effect: the icon is not focusable here. It will be removed
+   * in the next major version.
+   */
+  iconStartTabIndex?: number;
+  /**
+   * @deprecated No effect: the icon is drawn, not rendered as a button, so
+   * there is nothing to disable. It will be removed in the next major version.
+   */
+  iconEndDisabled?: boolean;
+  /**
+   * @deprecated No effect: the icon is decorative here and takes no accessible
+   * name of its own. It will be removed in the next major version.
+   */
+  iconEndAriaLabel?: string;
+  /**
+   * @deprecated No effect: the icon is not focusable here. It will be removed
+   * in the next major version.
+   */
+  iconEndTabIndex?: number;
+};
+
 export type ComponentColor = string;
 export type ComponentStateColor = 'success' | 'danger' | 'warning' | 'info';
 export type AlertThemeIconMap = {

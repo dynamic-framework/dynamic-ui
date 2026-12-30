@@ -20,15 +20,13 @@ import type {
   ClassMap,
   ComponentColor,
   ComponentSize,
-  EndIconProps,
-  StartIconProps,
+  StaticIconProps,
 } from '../interface';
 
 interface Props
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'>,
   BaseProps,
-  StartIconProps,
-  EndIconProps {
+  StaticIconProps {
   href?: string;
   target?: React.AnchorHTMLAttributes<HTMLAnchorElement>['target'];
   rel?: React.AnchorHTMLAttributes<HTMLAnchorElement>['rel'];
@@ -56,6 +54,15 @@ const DButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, Props>((props,
     iconEndFamilyClass,
     iconEndFamilyPrefix,
     iconEndMaterialStyle,
+    // Deprecated and without effect here: the icons are drawn, not rendered as
+    // buttons. Taken out of `rest` so they stop reaching the DOM, where React
+    // warns about them and leaves attributes like `iconstartarialabel`.
+    iconStartDisabled,
+    iconStartAriaLabel,
+    iconStartTabIndex,
+    iconEndDisabled,
+    iconEndAriaLabel,
+    iconEndTabIndex,
     loading = false,
     loadingText,
     loadingAriaLabel,
