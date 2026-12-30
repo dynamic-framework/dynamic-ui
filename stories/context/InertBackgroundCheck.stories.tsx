@@ -10,10 +10,12 @@ import {
   DDropdown,
   DModal,
   DOffcanvas,
+  DToastContainer,
   DTooltip,
   type PortalProps,
   useConfirmModal,
   useDPortalContext,
+  useDToast,
 } from '../../src';
 
 /**
@@ -30,6 +32,16 @@ import {
  *
  * `#d-portal` holds the panels and is never marked. The empty
  * `[data-floating-ui-portal]` divs are tooltips that have not opened yet.
+ *
+ * Two things that do not work, and neither is about `inert`:
+ *
+ * - The menu of a `DDropdown` with `asPortal` inside a panel is painted
+ *   behind it: the menu carries an inline `z-index: 1050` and the modal sits
+ *   at `1055`, so `elementFromPoint` over the menu returns the modal. Out of
+ *   the tree it is fine — the menu is never marked — but it cannot be seen.
+ * - A toast raised with a panel open stays inside the inert page, because
+ *   `DToastContainer` does not use a portal. It is #1425, and the button is
+ *   here to see it.
  */
 const meta = {
   title: 'Context/Inert Background Check',
@@ -55,6 +67,26 @@ const DROPDOWN_ACTIONS = [
   { label: 'Delete', color: 'danger' as const, onClick: () => {} },
 ];
 
+/**
+ * Raises a toast, which `DToastContainer` draws where it is mounted and not
+ * in a portal: with a panel open it lands inside the inert page, which is
+ * #1425.
+ */
+function RaiseToast({ label }: { label: string }) {
+  const { toast } = useDToast();
+  return (
+    <DButton
+      text={label}
+      variant="outline"
+      color="secondary"
+      onClick={() => toast(
+        { title: 'Saved', description: 'Raised with a panel open.', color: 'success' },
+        { duration: 20000 },
+      )}
+    />
+  );
+}
+
 /** The panel with everything in it: tooltip, dropdown in a portal, panels on top, a confirmation. */
 function DetailModal({ name, payload }: PortalProps<Payloads['detail']>) {
   const { closePortal, openPortal } = useDPortalContext<Payloads>();
@@ -78,9 +110,10 @@ function DetailModal({ name, payload }: PortalProps<Payloads['detail']>) {
         </p>
         <div className="d-flex align-items-center gap-2">
           <DTooltip Component={<DButton text="Tooltip inside" variant="outline" />}>
-            <a href="#inside">A link inside the tooltip of the panel</a>
+            Esto es un tooltip!
           </DTooltip>
           <DDropdown actions={DROPDOWN_ACTIONS} asPortal />
+          <RaiseToast label="Toast from the panel" />
         </div>
         <p className="text-muted small mb-0">
           Both draw their own div in the body with the panel already open, and have to stay
@@ -130,7 +163,7 @@ function NestedModal({ name, payload }: PortalProps<Payloads['nested']>) {
       <DModal.Body className="d-flex flex-column gap-3">
         <p className="mb-0">The panel underneath has to be inert while this one is up.</p>
         <DTooltip Component={<DButton text="Tooltip of the one on top" variant="outline" />}>
-          <a href="#nested">A link inside the tooltip of the panel on top</a>
+          Esto es un tooltip!
         </DTooltip>
       </DModal.Body>
       <DModal.Footer>
@@ -236,7 +269,7 @@ function PageContent({ children }: { children?: ReactNode }) {
           Component={<DButton text="Tooltip of the page" variant="outline" color="secondary" />}
           placement="right"
         >
-          <a href="#page">A link inside the tooltip of the page</a>
+          Esto es un tooltip!
         </DTooltip>
       </div>
     </div>
@@ -258,8 +291,10 @@ export const Playground: Story = {
     <DContextProvider<Payloads> availablePortals={PORTALS}>
       <PageContent>
         <OpenDetail />
+        <RaiseToast label="Toast from the page" />
       </PageContent>
       <DConfirmModalContainer nodeId="d-portal" />
+      <DToastContainer position="top-right" />
     </DContextProvider>
   ),
 };
@@ -281,6 +316,9 @@ export const TwoProvidersOnTheSharedNode: Story = {
           <OpenDetail label="Open A" />
           <DelayedOpen label="Open A" />
         </div>
+        {/* One per provider: each `DContextProvider` brings its own store. */}
+        <DConfirmModalContainer nodeId="d-portal" />
+        <DToastContainer position="top-right" />
       </DContextProvider>
       <DContextProvider<Payloads> availablePortals={PORTALS}>
         <div className="card p-3 d-flex flex-column gap-2">
@@ -288,6 +326,8 @@ export const TwoProvidersOnTheSharedNode: Story = {
           <OpenDetail label="Open B" />
           <DelayedOpen label="Open B" />
         </div>
+        <DConfirmModalContainer nodeId="d-portal" />
+        <DToastContainer position="bottom-right" />
       </DContextProvider>
     </div>
   ),
@@ -302,7 +342,11 @@ export const PortalNameWithColon: Story = {
     <DContextProvider<Payloads> portalName="portal:billing" availablePortals={PORTALS}>
       <PageContent>
         <OpenDetail />
+        <RaiseToast label="Toast from the page" />
       </PageContent>
+      {/* The node of this provider, colon included. */}
+      <DConfirmModalContainer nodeId="portal:billing" />
+      <DToastContainer position="top-right" />
     </DContextProvider>
   ),
 };
