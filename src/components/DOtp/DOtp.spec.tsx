@@ -94,6 +94,40 @@ describe('DOtp', () => {
     expect(inputs[0]).toHaveClass('is-invalid');
     expect(screen.getByText('Invalid code, please try again.')).toBeInTheDocument();
   });
+  describe('children', () => {
+    it('should render them', () => {
+      render(
+        <DOtp action={() => {}}>
+          <p>Sent to the phone ending in 1234</p>
+        </DOtp>,
+      );
+
+      expect(screen.getByText('Sent to the phone ending in 1234')).toBeInTheDocument();
+    });
+
+    it('should render them after the fields and above the divider', () => {
+      render(
+        <DOtp action={() => {}}>
+          <p>Sent to the phone ending in 1234</p>
+        </DOtp>,
+      );
+
+      const own = screen.getByText('Sent to the phone ending in 1234');
+      expect(own.parentElement).toHaveClass('d-otp-content');
+      expect(own.previousElementSibling).toHaveClass('d-otp-fields');
+      expect(own.nextElementSibling).toHaveClass('d-otp-divider');
+    });
+
+    it('should leave the content area untouched when there are none', () => {
+      const { container } = render(<DOtp action={() => {}} />);
+
+      const content = container.querySelector('.d-otp-content');
+      expect(content).not.toBeNull();
+      expect(Array.from(content?.children ?? [], (child) => child.className))
+        .toEqual(['d-otp-fields', 'd-otp-divider', 'd-otp-footer']);
+    });
+  });
+
   describe('textos', () => {
     it('conserva los textos por defecto cuando texts es parcial', async () => {
       const user = userEvent.setup();

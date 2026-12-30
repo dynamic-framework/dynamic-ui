@@ -52,6 +52,7 @@ export default function DOtp(
     otpSize = 6,
     texts: textsProp,
     seconds = 15,
+    children,
   }: PropsOtp,
 ) {
   const texts = { ...TEXT_PROPS, ...textsProp };
@@ -90,6 +91,7 @@ export default function DOtp(
             message={texts.countdown}
           />
         </div>
+        {children}
         <hr className="d-otp-divider" />
         <div className="d-otp-footer">
           <DButton
