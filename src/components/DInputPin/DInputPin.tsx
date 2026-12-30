@@ -30,6 +30,11 @@ type Props =
 & BaseProps
 & FamilyIconProps
 & {
+  /**
+   * Id of the group. Each character input derives its own id from it, as
+   * `${id}PinIndex${index}`, and the label points at the first one. Generated
+   * when it is not given, so two instances never share an id.
+   */
   id?: string;
   /**
    * Visible label of the group. Each character input carries its own
@@ -53,8 +58,18 @@ type Props =
    * Accessible name given to every character input, suffixed with its position
    * — "Pin character number 2 of 4". Each input is named on its own, which is
    * why `label` never acts as the accessible name here.
+   *
+   * The suffix is written in English, so another language needs
+   * `inputAriaLabel`, which builds the whole phrase.
    */
   'aria-label'?: string;
+  /**
+   * Builds the accessible name of each character input from its 1-based
+   * position and the total, e.g. `(index, total) => t('pin.character',
+   * { index, total })`. It takes precedence over `aria-label`, whose phrase
+   * has a fixed word order that not every language shares.
+   */
+  inputAriaLabel?: (index: number, total: number) => string;
 };
 
 export default function DInputPin(
@@ -76,10 +91,14 @@ export default function DInputPin(
     dataAttributes,
     onChange,
     'aria-label': ariaLabel = 'Pin character number',
+    inputAriaLabel,
   }: Props,
 ) {
   const innerId = useId();
   const id = useMemo(() => idProp || innerId, [idProp, innerId]);
+  // Every character input is identified from the group's own id, so two groups
+  // on the same page never share one and each label points at its own field.
+  const characterId = useCallback((index: number) => `${id}PinIndex${index}`, [id]);
   const [pattern, setPattern] = useState<string>('');
   const [activeInput, setActiveInput] = useState(Array.from<string>({ length: characters }).fill(''));
   const isInputNum = useMemo(() => type === 'number' || type === 'tel', [type]);
@@ -171,7 +190,7 @@ export default function DInputPin(
       {...dataAttributes}
     >
       {hasLabelContent(label) && (
-        <DFormLabel htmlFor="pinIndex0">
+        <DFormLabel htmlFor={characterId(0)}>
           {label}
         </DFormLabel>
       )}
@@ -189,9 +208,11 @@ export default function DInputPin(
             })}
             value={activeInput[index]}
             type={secret ? 'password' : type}
-            aria-label={`${ariaLabel} ${index + 1} of ${characters}`}
+            aria-label={inputAriaLabel
+              ? inputAriaLabel(index + 1, characters)
+              : `${ariaLabel} ${index + 1} of ${characters}`}
             inputMode={innerInputMode}
-            id={`pinIndex${index}`}
+            id={characterId(index)}
             name={`pin-${index}`}
             maxLength={1}
             onInput={(event) => nextInput(event, index)}

@@ -74,16 +74,35 @@ describe('<DButtonIcon /> a11y', () => {
     consoleWarnSpy.mockRestore();
   });
 
-  it('still warns for an anchor named by aria-labelledby, which the href branch drops', () => {
+  it('does not warn for an anchor named by aria-labelledby or title', () => {
     const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
 
     render(
-      <DButtonIcon icon="AnchorLabelledByIcon" href="#go" aria-labelledby="missingTarget" />,
+      <>
+        <span id="anchorLabelledbyTarget">Go back</span>
+        <DButtonIcon
+          icon="AnchorLabelledByIcon"
+          href="#go"
+          aria-labelledby="anchorLabelledbyTarget"
+        />
+        <DButtonIcon icon="AnchorTitleIcon" href="#go" title="Go back" />
+      </>,
     );
 
-    // `rest` is not spread onto the anchor, so the name never reaches the DOM.
-    expect(screen.getByRole('link')).not.toHaveAttribute('aria-labelledby');
-    // The message has to name the element it actually rendered.
+    // Both naming routes reach the anchor, so both links carry the name.
+    expect(screen.getAllByRole('link', { name: 'Go back' })).toHaveLength(2);
+    expect(consoleWarnSpy).not.toHaveBeenCalledWith(
+      expect.stringContaining('has no accessible name'),
+    );
+
+    consoleWarnSpy.mockRestore();
+  });
+
+  it('warns for an unnamed anchor, naming the element it rendered', () => {
+    const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+
+    render(<DButtonIcon icon="UnnamedAnchorIcon" href="#go" />);
+
     expect(consoleWarnSpy).toHaveBeenCalledWith(
       expect.stringContaining('link has no accessible name'),
     );

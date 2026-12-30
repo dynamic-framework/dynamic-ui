@@ -3,6 +3,7 @@
 import {
   fireEvent,
   render,
+  screen,
 } from '@testing-library/react';
 import DButton from './DButton';
 import { DContextProvider } from '../../contexts';
@@ -296,6 +297,101 @@ describe('<DButton />', () => {
     expect(anchor).toHaveAttribute('href', 'https://example.com');
     expect(anchor).toHaveAttribute('target', '_blank');
     expect(anchor).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('Should forward the global attributes, the aria-* ones and the handlers to the anchor', () => {
+    // Without href these reach the <button> through `rest`; the anchor used
+    // to drop them (#1449).
+    const onFocus = jest.fn();
+
+    render(
+      <DButton
+        text="Ver"
+        href="/detalle"
+        id="ver"
+        title="Ver el detalle"
+        tabIndex={-1}
+        aria-describedby="nota"
+        data-testid="ver"
+        onFocus={onFocus}
+      />,
+    );
+
+    const anchor = screen.getByRole('link');
+    expect(anchor).toHaveAttribute('id', 'ver');
+    expect(anchor).toHaveAttribute('title', 'Ver el detalle');
+    expect(anchor).toHaveAttribute('tabindex', '-1');
+    expect(anchor).toHaveAttribute('aria-describedby', 'nota');
+    expect(anchor).toHaveAttribute('data-testid', 'ver');
+
+    fireEvent.focus(anchor);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it('Should not forward the button-only attributes to the anchor', () => {
+    render(
+      <DButton
+        text="Ver"
+        href="/detalle"
+        form="checkout"
+        formAction="/pagar"
+        formMethod="post"
+        name="accion"
+        value="ver"
+        type="submit"
+      />,
+    );
+
+    const anchor = screen.getByRole('link');
+    ['form', 'formaction', 'formmethod', 'name', 'value', 'type'].forEach((attribute) => {
+      expect(anchor).not.toHaveAttribute(attribute);
+    });
+  });
+
+  it('Should keep the computed anchor attributes while loading', () => {
+    const onClick = jest.fn();
+
+    render(
+      <DButton
+        text="Ver"
+        href="/detalle"
+        loading
+        dataAttributes={{ 'data-origin': 'card' }}
+        onClick={onClick}
+      />,
+    );
+
+    const anchor = screen.getByRole('link');
+    expect(anchor).toHaveAttribute('aria-busy', 'true');
+    expect(anchor).toHaveAttribute('aria-disabled', 'true');
+    expect(anchor).toHaveAttribute('data-origin', 'card');
+
+    fireEvent.click(anchor);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  // The component blocks the click while loading, so it is the one that gets
+  // to say so: these two are its own state, not props being forwarded.
+  it('Should keep the computed anchor state over a conflicting value', () => {
+    const onClick = jest.fn();
+
+    render(
+      <DButton
+        text="Ver"
+        href="/detalle"
+        loading
+        aria-busy={false}
+        aria-disabled={false}
+        onClick={onClick}
+      />,
+    );
+
+    const anchor = screen.getByRole('link');
+    expect(anchor).toHaveAttribute('aria-busy', 'true');
+    expect(anchor).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(anchor);
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it.each([

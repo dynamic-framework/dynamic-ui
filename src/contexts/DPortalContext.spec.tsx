@@ -52,6 +52,26 @@ function StackedOpener() {
   );
 }
 
+/**
+ * Two providers on the same `portalName` — the default one — with the second
+ * mounted on demand, which is what a page looks like when a widget or a route
+ * mounts its own `DContextProvider` after the first one opened a panel.
+ */
+function TwoProviders({ second }: { second: boolean }) {
+  return (
+    <>
+      <DContextProvider availablePortals={{ example: ExamplePortal }}>
+        <Opener />
+      </DContextProvider>
+      {second && (
+        <DContextProvider availablePortals={{ example: ExamplePortal }}>
+          <span>Second provider</span>
+        </DContextProvider>
+      )}
+    </>
+  );
+}
+
 function renderWithPortals() {
   return render(
     <DContextProvider availablePortals={{ example: ExamplePortal }}>
@@ -215,6 +235,63 @@ describe('DPortalContextProvider', () => {
       expect(document.activeElement).toBe(document.body);
     });
   });
+  // #1420 — a `portalName` is shared: it has a default value and each micro
+  // frontend mounts its own provider. Mounting one used to replace the node,
+  // so the open panels of the others left the document while their stack went
+  // on holding them: Escape no longer found them and the provider gave them
+  // for open.
+  describe('with another provider on the same portalName', () => {
+    it('keeps the open panel of the first one when the second mounts', async () => {
+      const { rerender } = render(<TwoProviders second={false} />);
+      fireEvent.click(screen.getByText('Open'));
+      await screen.findByText('Portal content');
+      const node = document.getElementById('d-portal');
+
+      rerender(<TwoProviders second />);
+      await act(async () => {});
+
+      expect(screen.getByText('Second provider')).toBeInTheDocument();
+      expect(document.getElementById('d-portal')).toBe(node);
+      expect(screen.getByText('Portal content')).toBeInTheDocument();
+      expect(document.body.style.overflow).toBe('hidden');
+
+      // And the provider still finds it: this is what Escape stopped doing.
+      fireEvent.keyDown(window, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByText('Portal content')).not.toBeInTheDocument());
+    });
+
+    it('removes the node with the last provider and not before', async () => {
+      const { rerender, unmount } = render(<TwoProviders second />);
+      fireEvent.click(screen.getByText('Open'));
+      await screen.findByText('Portal content');
+
+      rerender(<TwoProviders second={false} />);
+      await act(async () => {});
+
+      expect(document.getElementById('d-portal')).not.toBeNull();
+      expect(screen.getByText('Portal content')).toBeInTheDocument();
+
+      unmount();
+      expect(document.getElementById('d-portal')).toBeNull();
+    });
+
+    it('holds the body scroll while any provider has a panel open', async () => {
+      const { rerender } = render(<TwoProviders second />);
+      fireEvent.click(screen.getByText('Open'));
+      await screen.findByText('Portal content');
+      expect(document.body.style.overflow).toBe('hidden');
+
+      // The other provider has nothing open, so neither mounting nor
+      // unmounting it may give the scroll back.
+      rerender(<TwoProviders second={false} />);
+      await act(async () => {});
+      expect(document.body.style.overflow).toBe('hidden');
+
+      fireEvent.click(screen.getByText('Close'));
+      await waitFor(() => expect(document.body.style.overflow).toBe('unset'));
+    });
+  });
+
   // #1417 — `aria-modal` alone did not keep assistive technology out of the
   // page behind an open panel.
   describe('the content behind an open panel leaves the accessibility tree', () => {
