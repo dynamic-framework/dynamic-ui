@@ -111,6 +111,19 @@ function DTabs(
     tabRefs.current[idx]?.focus();
   }, []);
 
+  // An arrow key selects like a click does, `onChange` included: an
+  // application that loads the panel from there would otherwise move the tab
+  // and leave the content behind for anyone using the keyboard.
+  const selectWithArrow = useCallback((idx: number) => {
+    focusTab(idx);
+    const option = options[idx];
+    // Landing back on the tab already selected — the only one enabled — moves
+    // nothing, so there is nothing to announce either.
+    if (option.tab !== selected) {
+      onSelect(option);
+    }
+  }, [focusTab, onSelect, options, selected]);
+
   const handleKeyDown = useCallback((idx: number, e: React.KeyboardEvent<HTMLButtonElement>) => {
     const count = options.length;
     if (count === 0) return;
@@ -121,8 +134,7 @@ function DTabs(
       for (let i = 0; i < count; i += 1) {
         next = (next + 1) % count;
         if (!options[next].disabled) {
-          focusTab(next);
-          setSelected(options[next].tab);
+          selectWithArrow(next);
           break;
         }
       }
@@ -132,13 +144,12 @@ function DTabs(
       for (let i = 0; i < count; i += 1) {
         prev = (prev - 1 + count) % count;
         if (!options[prev].disabled) {
-          focusTab(prev);
-          setSelected(options[prev].tab);
+          selectWithArrow(prev);
           break;
         }
       }
     }
-  }, [options, vertical, focusTab, setSelected]);
+  }, [options, vertical, selectWithArrow]);
 
   let tablistProps = {};
   if (ariaLabelledBy) {

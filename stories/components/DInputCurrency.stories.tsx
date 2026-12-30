@@ -151,7 +151,7 @@ regular \`className\`:
     value: {
       control: false,
       type: 'number',
-      description: 'The value of the input',
+      description: 'The amount of the input. Optional: without it the component is uncontrolled and keeps what is typed, reporting every change through `onChange`. Once it is given the component is controlled from then on, so setting it back to `undefined` empties the field.',
       table: { category: 'Content' },
     },
     size: {
@@ -300,6 +300,26 @@ export const Default: Story = {
     invalid: false,
     valid: false,
     floatingLabel: false,
+  },
+};
+
+export const Uncontrolled: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'Without `value` the component keeps what is typed and reports every change through `onChange`: the amount survives blur and is shown formatted. Passing `value` makes it controlled from then on, so setting it back to `undefined` empties the field.',
+      },
+    },
+  },
+  render: function Render(args) {
+    return <DInputCurrency {...args} />;
+  },
+  args: {
+    id: 'uncontrolledAmount',
+    label: 'Label',
+    placeholder: 'Placeholder',
+    minValue: 0,
+    maxValue: 10000,
   },
 };
 

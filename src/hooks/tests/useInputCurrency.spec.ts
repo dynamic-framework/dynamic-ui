@@ -181,4 +181,116 @@ describe('useInputCurrency', () => {
     );
     expect(result.current.innerValue).toBe('100.00');
   });
+
+  describe('without value (uncontrolled)', () => {
+    const focus = (result: { current: ReturnType<typeof useInputCurrency> }) => act(() => {
+      result.current.handleOnFocus({ stopPropagation: jest.fn() } as never);
+    });
+    const blur = (result: { current: ReturnType<typeof useInputCurrency> }) => act(() => {
+      result.current.handleOnBlur({ stopPropagation: jest.fn() } as never);
+    });
+
+    it('should keep the typed number on blur and format it', () => {
+      const onChange = jest.fn();
+      const { result } = renderHook(() => useInputCurrency(currencyOptions, undefined, undefined, onChange));
+
+      focus(result);
+      act(() => {
+        result.current.handleOnChange('1500');
+      });
+      blur(result);
+
+      expect(onChange).toHaveBeenLastCalledWith(1500);
+      expect(result.current.innerValue).toBe('1,500.00');
+    });
+
+    it('should clear the inner value when the typed number is deleted', () => {
+      const onChange = jest.fn();
+      const { result } = renderHook(() => useInputCurrency(currencyOptions, undefined, undefined, onChange));
+
+      focus(result);
+      act(() => {
+        result.current.handleOnChange('1500');
+      });
+      act(() => {
+        result.current.handleOnChange('');
+      });
+      blur(result);
+
+      expect(onChange).toHaveBeenLastCalledWith(undefined);
+      expect(result.current.innerValue).toBe('');
+    });
+
+    it('should clamp the typed number on blur and report it', () => {
+      const onChange = jest.fn();
+      const { result } = renderHook(
+        () => useInputCurrency(currencyOptions, undefined, undefined, onChange, undefined, undefined, 0, 100),
+      );
+
+      focus(result);
+      act(() => {
+        result.current.handleOnChange('500');
+      });
+      blur(result);
+
+      expect(onChange).toHaveBeenLastCalledWith(100);
+      expect(result.current.innerValue).toBe('100.00');
+    });
+
+    it('should clamp the typed number when the bounds change while idle', () => {
+      const onChange = jest.fn();
+      const { result, rerender } = renderHook(
+        ({ maxValue }) => useInputCurrency(
+          currencyOptions,
+          undefined,
+          undefined,
+          onChange,
+          undefined,
+          undefined,
+          0,
+          maxValue,
+        ),
+        { initialProps: { maxValue: undefined as number | undefined } },
+      );
+
+      focus(result);
+      act(() => {
+        result.current.handleOnChange('500');
+      });
+      blur(result);
+      expect(result.current.innerValue).toBe('500.00');
+
+      rerender({ maxValue: 100 });
+      expect(onChange).toHaveBeenLastCalledWith(100);
+      expect(result.current.innerValue).toBe('100.00');
+    });
+
+    it('should keep an out-of-range typed number with clamp false and flag it', () => {
+      const onChange = jest.fn();
+      const { result } = renderHook(
+        () => useInputCurrency(currencyOptions, undefined, undefined, onChange, undefined, undefined, 0, 100, false),
+      );
+
+      focus(result);
+      act(() => {
+        result.current.handleOnChange('500');
+      });
+      blur(result);
+
+      expect(onChange).toHaveBeenLastCalledWith(500);
+      expect(result.current.innerValue).toBe('500.00');
+      expect(result.current.isOverMax).toBe(true);
+    });
+  });
+
+  it('should clear the inner value when a controlled value goes back to undefined', () => {
+    const { result, rerender } = renderHook(
+      ({ value }) => useInputCurrency(currencyOptions, value),
+      { initialProps: { value: 1500 as number | undefined } },
+    );
+    expect(result.current.innerValue).toBe('1,500.00');
+
+    rerender({ value: undefined });
+    expect(result.current.innerValue).toBe('');
+  });
 });

@@ -21,6 +21,18 @@ export type PropsOtp = PropsWithChildren<{
     contact?: string | React.ReactNode;
     resendText?: string;
     invalidCode?: string;
+    /**
+     * Builds the countdown line from the seconds left, e.g.
+     * `(seconds) => t('otp.resendIn', { seconds })`. Without it the line is
+     * the English default of `OtpCountdown`.
+     */
+    countdown?: (secondsLeft: number) => string;
+    /**
+     * Builds the accessible name of each code field from its 1-based position
+     * and the total, e.g. `(index, total) => t('otp.digit', { index, total })`.
+     * Without it the fields are named "Pin character number 1 of 6".
+     */
+    pinAriaLabel?: (index: number, total: number) => string;
   }
 }>;
 
@@ -40,6 +52,7 @@ export default function DOtp(
     otpSize = 6,
     texts: textsProp,
     seconds = 15,
+    children,
   }: PropsOtp,
 ) {
   const texts = { ...TEXT_PROPS, ...textsProp };
@@ -69,13 +82,16 @@ export default function DOtp(
             invalid={invalid}
             hint={invalid ? texts.invalidCode : undefined}
             placeholder="0"
+            inputAriaLabel={texts.pinAriaLabel}
           />
           <OtpCountdown
             secondsLeft={secondsLeft}
             restartCountdown={restartCountdown}
             resendText={texts.resendText}
+            message={texts.countdown}
           />
         </div>
+        {children}
         <hr className="d-otp-divider" />
         <div className="d-otp-footer">
           <DButton

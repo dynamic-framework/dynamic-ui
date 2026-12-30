@@ -47,6 +47,11 @@ type Props =
   inputAriaLabel?: string;
   inputActionAriaLabel?: string;
   iconInput?: string;
+  /**
+   * Id for the date field. It wins over the `id` of `react-datepicker`, which
+   * writes it on the same input. Without it the field takes a generated id,
+   * so two date pickers on a page never share one.
+   */
   inputId?: string;
   timeId?: string;
   iconHeaderPrev?: string;
@@ -54,6 +59,10 @@ type Props =
   iconHeaderSize?: ComponentSize;
   headerPrevMonthAriaLabel?: string;
   headerNextMonthAriaLabel?: string;
+  /** Accessible name of the previous-year button, used by the year picker. */
+  headerPrevYearAriaLabel?: string;
+  /** Accessible name of the next-year button, used by the year picker. */
+  headerNextYearAriaLabel?: string;
   headerButtonVariant?: ButtonVariant;
   headerButtonColor?: ComponentColor;
   minYearSelect?: number;
@@ -74,16 +83,21 @@ export default function DDatePicker(
     inputAriaLabel,
     ariaLabelInputTime,
     inputActionAriaLabel = 'open calendar',
-    inputId = 'input-calendar',
+    inputId,
     timeId = 'input-time',
-    timeInputLabel,
     minYearSelect,
     maxYearSelect,
     iconHeaderSize,
+    iconHeaderPrev,
+    iconHeaderNext,
     iconMaterialStyle,
     iconInput,
     headerPrevMonthAriaLabel,
     headerNextMonthAriaLabel,
+    headerPrevYearAriaLabel,
+    headerNextYearAriaLabel,
+    headerButtonVariant,
+    headerButtonColor,
     invalid = false,
     valid = false,
     renderCustomHeader: renderCustomHeaderProp,
@@ -130,7 +144,13 @@ export default function DDatePicker(
       monthsShown={props.monthsShown}
       prevMonthAriaLabel={headerPrevMonthAriaLabel}
       nextMonthAriaLabel={headerNextMonthAriaLabel}
+      prevYearAriaLabel={headerPrevYearAriaLabel}
+      nextYearAriaLabel={headerNextYearAriaLabel}
+      iconPrev={iconHeaderPrev}
+      iconNext={iconHeaderNext}
       iconSize={iconHeaderSize}
+      variant={headerButtonVariant}
+      color={headerButtonColor}
       minYearSelect={minYearSelect}
       maxYearSelect={maxYearSelect}
       pickerType={pickerType}
@@ -141,6 +161,12 @@ export default function DDatePicker(
   ), [
     headerPrevMonthAriaLabel,
     headerNextMonthAriaLabel,
+    headerPrevYearAriaLabel,
+    headerNextYearAriaLabel,
+    headerButtonVariant,
+    headerButtonColor,
+    iconHeaderPrev,
+    iconHeaderNext,
     iconHeaderSize,
     minYearSelect,
     maxYearSelect,
@@ -169,7 +195,7 @@ export default function DDatePicker(
       placeholderText={placeholder}
       customInput={(
         <DDatePickerInput
-          id={inputId}
+          inputId={inputId}
           aria-label={inputAriaLabel}
           iconEndAriaLabel={inputActionAriaLabel}
           iconMaterialStyle={iconMaterialStyle}

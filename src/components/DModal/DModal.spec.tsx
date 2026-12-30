@@ -244,6 +244,24 @@ describe('<DModal />', () => {
     });
   });
 
+  describe('<DModal.Header />', () => {
+    it('should name the close button in the given language', () => {
+      render(
+        <DModal.Header showCloseButton closeAriaLabel="Cerrar">
+          Header
+        </DModal.Header>,
+      );
+
+      expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
+    });
+
+    it('should keep the English name without the prop', () => {
+      render(<DModal.Header showCloseButton>Header</DModal.Header>);
+
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    });
+  });
+
   describe('<DModal.Footer />', () => {
     it('should apply an action placement class', () => {
       const { container } = render(

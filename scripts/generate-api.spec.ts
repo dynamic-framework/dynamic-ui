@@ -70,6 +70,32 @@ describe('generate-api', () => {
     });
   });
 
+  // #1438: las seis props configuran el botón en el que DInput y DSelect
+  // dibujan el icono; donde el icono solo se dibuja, quedan deprecadas.
+  test('las props de icono-botón aparecen deprecadas solo donde no aplican', () => {
+    const ICON_BUTTON_PROPS = [
+      'iconStartDisabled',
+      'iconStartAriaLabel',
+      'iconStartTabIndex',
+      'iconEndDisabled',
+      'iconEndAriaLabel',
+      'iconEndTabIndex',
+    ];
+
+    ['DButton', 'DListGroupItem'].forEach((component) => {
+      ICON_BUTTON_PROPS.forEach((prop) => {
+        expect(api.components[component].props[prop].description).toContain('@deprecated');
+      });
+      expect(api.components[component].props.iconStart.description).not.toContain('@deprecated');
+    });
+
+    ['DInput', 'DSelect'].forEach((component) => {
+      ICON_BUTTON_PROPS.forEach((prop) => {
+        expect(api.components[component].props[prop].description).not.toContain('@deprecated');
+      });
+    });
+  });
+
   test('un hook que no devuelve un objeto tiene returns vacío y returnType', () => {
     expect(api.hooks.useMediaBreakpointUpMd).toMatchObject({
       signature: 'useMediaBreakpointUpMd(useListener?: boolean) => boolean',
@@ -190,7 +216,8 @@ describe('generate-api', () => {
 
   test('children solo aparece en componentes que lo leen', () => {
     expect(api.components.DButton.props).toHaveProperty('children');
-    expect(api.components.DOtp.props).not.toHaveProperty('children');
+    // #1441: DOtp los dibuja al final del área de contenido.
+    expect(api.components.DOtp.props).toHaveProperty('children');
     expect(api.components.DDatePicker.props).not.toHaveProperty('children');
     // Lo desestructura para apartarlo y renderiza el emoji.
     expect(api.components.DSelectSingleValueEmoji.props).not.toHaveProperty('children');

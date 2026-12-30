@@ -13,6 +13,12 @@ import type { Merge } from '../../types';
 import { useDisableInputWheel } from '../../hooks';
 
 type NonDInputProps = {
+  /**
+   * The amount shown. Leave it out to use the component uncontrolled: what is
+   * typed is kept and `onChange` reports every change. Once it is given the
+   * component is controlled from then on, so setting it back to `undefined`
+   * empties the field.
+   */
   value?: number;
   minValue?: number;
   maxValue?: number;

@@ -21,6 +21,7 @@
   /* Current step */
   --#{$prefix}step-current-text-color: var(--#{$prefix}step-icon-container-color);
   --#{$prefix}step-current-background-color: transparent;
+  --#{$prefix}step-current-label-font-weight: 500;
 
   /* Step line */
   --#{$prefix}step-line-stroke: 2px;
@@ -120,8 +121,7 @@
 
   .d-step-current {
     .d-step-label {
-      --font-weight-active-text: 500;
-      font-weight: var(--font-weight-active-text);
+      font-weight: var(--#{$prefix}step-current-label-font-weight);
     }
   }
 
