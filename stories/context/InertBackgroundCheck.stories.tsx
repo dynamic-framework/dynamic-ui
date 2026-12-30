@@ -5,11 +5,15 @@ import type { ReactNode } from 'react';
 
 import {
   DButton,
+  DButtonIcon,
   DConfirmModalContainer,
   DContextProvider,
+  DDatePicker,
   DDropdown,
+  DInputPin,
   DModal,
   DOffcanvas,
+  DOtp,
   DToastContainer,
   DTooltip,
   type PortalProps,
@@ -347,6 +351,258 @@ export const PortalNameWithColon: Story = {
       {/* The node of this provider, colon included. */}
       <DConfirmModalContainer nodeId="portal:billing" />
       <DToastContainer position="top-right" />
+    </DContextProvider>
+  ),
+};
+
+/* ------------------------------------------------------------------ *
+ * The other half of the temporary checks: the names, titles and ids
+ * that reach — or used to be dropped by — the element that is rendered.
+ * ------------------------------------------------------------------ */
+
+/** One case, with what to check written next to it. */
+function Case({ title, check, children }: { title: string; check: string; children: ReactNode }) {
+  return (
+    <div className="card p-3 d-flex flex-column gap-2" style={{ minWidth: '320px' }}>
+      <h6 className="mb-0">{title}</h6>
+      <p className="text-muted small mb-1">{check}</p>
+      <div className="d-flex align-items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Props that used to be dropped on the way to the element (#1449, #1448).
+ *
+ * With `href`, `DButton` and `DButtonIcon` render an `<a>` and used to drop
+ * everything they had collected for the `<button>`. Inspect each anchor:
+ *
+ * - The link carries `id`, `title`, `tabindex`, `aria-describedby` and
+ *   `data-probe`, and fires `onFocus` — focus it with Tab and the counter
+ *   next to it moves.
+ * - It does **not** carry `form`, `name`, `value` or `type`, which only mean
+ *   something on a button.
+ * - The icon button with `disabled` really is disabled, and Tab walks past
+ *   it; the one with `id` carries it on the `<button>`, not only on the
+ *   anchor.
+ */
+export const PropsThatReachTheAnchor: Story = {
+  render: function Render() {
+    const [focusCount, setFocusCount] = useState(0);
+
+    return (
+      <DContextProvider>
+        <div className="p-4 d-flex flex-wrap gap-3 align-items-start">
+          <Case
+            title="DButton with href"
+            check="Inspect the <a>: id, title, tabindex, aria-describedby and data-probe are there; form, name, value and type are not."
+          >
+            <span id="anchor-note" className="visually-hidden">Opens the detail of the document</span>
+            <DButton
+              text="Link button"
+              href="#detail"
+              id="anchor-button"
+              title="Opens the detail"
+              tabIndex={0}
+              aria-describedby="anchor-note"
+              data-probe="x"
+              onFocus={() => setFocusCount((count) => count + 1)}
+              form="checkout"
+              name="action"
+              value="go"
+              type="submit"
+            />
+            <span className="badge text-bg-secondary">
+              onFocus:
+              {' '}
+              {focusCount}
+            </span>
+          </Case>
+
+          <Case
+            title="DButtonIcon with href"
+            check="The link takes its name from title, and carries tabindex and data-probe."
+          >
+            <DButtonIcon
+              icon="ExternalLink"
+              href="#detail"
+              title="Open in a new page"
+              tabIndex={0}
+              data-probe="x"
+            />
+          </Case>
+
+          <Case
+            title="DButtonIcon disabled and with id"
+            check="The first one is really disabled and Tab walks past it; the second carries id on the <button>."
+          >
+            <DButtonIcon icon="Trash2" aria-label="Delete" disabled />
+            <DButtonIcon icon="Pencil" aria-label="Edit" id="edit-button" />
+          </Case>
+        </div>
+      </DContextProvider>
+    );
+  },
+};
+
+type TranslatedPayloads = {
+  modal: Record<string, never>;
+  drawer: Record<string, never>;
+};
+
+function TranslatedModal({ name }: PortalProps) {
+  const { closePortal } = useDPortalContext<TranslatedPayloads>();
+  return (
+    <DModal name={name} ariaLabel="Diálogo traducido" centered>
+      <DModal.Header onClose={closePortal} showCloseButton closeAriaLabel="Cerrar">
+        <h5 className="fw-semibold">Diálogo traducido</h5>
+      </DModal.Header>
+      <DModal.Body>
+        <p className="mb-0">El botón de cierre se llama «Cerrar», no «Close».</p>
+      </DModal.Body>
+    </DModal>
+  );
+}
+
+function TranslatedDrawer({ name }: PortalProps) {
+  const { closePortal } = useDPortalContext<TranslatedPayloads>();
+  return (
+    <DOffcanvas name={name} ariaLabel="Panel traducido" openFrom="end">
+      <DOffcanvas.Header onClose={closePortal} showCloseButton closeAriaLabel="Cerrar">
+        <h5 className="fw-semibold">Panel traducido</h5>
+      </DOffcanvas.Header>
+      <DOffcanvas.Body>
+        <p className="mb-0">El botón de cierre se llama «Cerrar», no «Close».</p>
+      </DOffcanvas.Body>
+    </DOffcanvas>
+  );
+}
+
+function OpenTranslated({ label, portal }: { label: string; portal: 'modal' | 'drawer' }) {
+  const { openPortal } = useDPortalContext<TranslatedPayloads>();
+  return <DButton text={label} onClick={() => openPortal(portal, {})} />;
+}
+
+/**
+ * Texts that were written in English in the code and now take a prop (#1447).
+ *
+ * Everything here is named in Spanish: open each panel and read the name of
+ * its close button, and of the dropdown toggle, with the accessibility pane
+ * or a screen reader. Without the props they would read «Close» and «Toggle
+ * Dropdown».
+ */
+export const TranslatedNames: Story = {
+  render: () => (
+    <DContextProvider<TranslatedPayloads>
+      portalName="portal-translated"
+      availablePortals={{ modal: TranslatedModal, drawer: TranslatedDrawer }}
+    >
+      <div className="p-4 d-flex flex-wrap gap-3 align-items-start">
+        <Case
+          title="DDropdown toggleAriaLabel"
+          check="The toggle is named «Abrir acciones», not «Toggle Dropdown»."
+        >
+          <DDropdown actions={DROPDOWN_ACTIONS} toggleAriaLabel="Abrir acciones" />
+        </Case>
+
+        <Case
+          title="DModal.Header closeAriaLabel"
+          check="The X of the dialog is named «Cerrar»."
+        >
+          <OpenTranslated label="Open the modal" portal="modal" />
+        </Case>
+
+        <Case
+          title="DOffcanvas.Header closeAriaLabel"
+          check="The X of the drawer is named «Cerrar»."
+        >
+          <OpenTranslated label="Open the drawer" portal="drawer" />
+        </Case>
+      </div>
+    </DContextProvider>
+  ),
+};
+
+/**
+ * Fields, their descriptions and the names of their parts (#1443, #1447).
+ *
+ * - The date field carries the `inputId` that was asked for, its label points
+ *   at it, the hint is its accessible description and the invalid state is
+ *   announced with `aria-invalid`.
+ * - The year picker names its two buttons in Spanish.
+ * - Each character of the pin, and each field of the OTP, is named with the
+ *   whole phrase, so the word order is the one of the language.
+ * - The countdown of the OTP is written by the consumer.
+ */
+export const FieldsAndTheirDescriptions: Story = {
+  render: () => (
+    <DContextProvider>
+      <div className="p-4 d-flex flex-wrap gap-3 align-items-start">
+        <Case
+          title="DDatePicker: inputId, inputHint and invalid"
+          check="The field is #fecha, the label points at it, «Día hábil» is its description and aria-invalid is true."
+        >
+          <div style={{ minWidth: '260px' }}>
+            <DDatePicker
+              inputLabel="Fecha"
+              inputId="fecha"
+              inputHint="Día hábil"
+              invalid
+              onChange={() => {}}
+            />
+          </div>
+        </Case>
+
+        <Case
+          title="DDatePicker: the buttons of the year picker"
+          check="Open it: the two arrows are named «Año anterior» and «Año siguiente»."
+        >
+          <div style={{ minWidth: '260px' }}>
+            <DDatePicker
+              inputLabel="Año"
+              inputId="anio"
+              showYearPicker
+              headerPrevYearAriaLabel="Año anterior"
+              headerNextYearAriaLabel="Año siguiente"
+              onChange={() => {}}
+            />
+          </div>
+        </Case>
+
+        <Case
+          title="DInputPin: inputAriaLabel"
+          check="Each box is named «Dígito 1 de 4», with the word order of the language."
+        >
+          <DInputPin
+            characters={4}
+            inputAriaLabel={(index, total) => `Dígito ${index} de ${total}`}
+          />
+        </Case>
+
+        <Case
+          title="DOtp: countdown and the name of its fields"
+          check="The countdown reads «Reenviar en Ns» and each field is named «Dígito N de 4»."
+        >
+          <div style={{ minWidth: '320px' }}>
+            <DOtp
+              action={() => {}}
+              otpSize={4}
+              seconds={30}
+              texts={{
+                title: 'Ingresa el código que te enviamos.',
+                submit: 'Continuar',
+                resendText: 'Reenviar',
+                invalidCode: 'Código inválido',
+                contact: '¿Problemas? Escríbenos',
+                countdown: (secondsLeft) => (secondsLeft > 0
+                  ? `¿No recibiste el código? Reenviar en ${secondsLeft}s`
+                  : '¿No recibiste el código?'),
+                pinAriaLabel: (index, total) => `Dígito ${index} de ${total}`,
+              }}
+            />
+          </div>
+        </Case>
+      </div>
     </DContextProvider>
   ),
 };
