@@ -52,12 +52,10 @@ type Props = BaseProps & PropsWithChildren<{
    */
   ariaLabel?: string;
   /**
-   * Id of the element that names the dialog, for a title that does not live
-   * inside `DOffcanvas.Header` — in the body, for instance. Without it the
-   * dialog looks for an element with the id `${name}Label` among its own,
-   * which covers a title rendered with the dialog; one that arrives later
-   * inside a child of its own needs this prop, since the dialog does not
-   * re-render with it. `ariaLabel` takes precedence over this.
+   * Id of the element that names the dialog, for a title that lives outside
+   * `DOffcanvas.Header` and does not carry the id the dialog looks for. Without
+   * it the dialog takes any element of its own with the id `${name}Label`,
+   * whenever it appears. `ariaLabel` takes precedence over this.
    */
   ariaLabelledby?: string;
 }>;
@@ -145,14 +143,29 @@ function DOffcanvas(
     }
   }, []);
 
-  // Sin lista de dependencias a propósito: cada commit del diálogo vuelve a
-  // mirar, que es cuando un título puede haber aparecido, cambiado o irse.
-  // Poner el mismo valor no re-renderiza, así que ni cuesta de más ni encadena
-  // actualizaciones, que es lo que la regla teme.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Se vigila el subárbol en vez de mirar solo cuando el diálogo renderiza: el
+  // título puede aparecer, cambiar o irse sin que eso pase —un hijo del header
+  // que carga el suyo de una consulta—, y entonces el diálogo se quedaría sin
+  // nombre con el título delante.
   useLayoutEffect(() => {
-    setHasTitle(headerOwnsLabel && givesAccessibleName(findTitle()));
-  });
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return undefined;
+    }
+    const update = () => setHasTitle(headerOwnsLabel && givesAccessibleName(findTitle()));
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(dialog, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      // Nombrar no es solo poner texto: el título puede llegar con su propio
+      // `aria-label`, o con el `alt` de la imagen que lo compone.
+      attributeFilter: ['id', 'aria-label', 'alt'],
+    });
+    return () => observer.disconnect();
+  }, [headerOwnsLabel, findTitle]);
 
   // Un `aria-labelledby` colgado —sin header, o con un header que solo trae el
   // botón de cerrar— no nombra nada: el lector anuncia «diálogo» a secas, igual

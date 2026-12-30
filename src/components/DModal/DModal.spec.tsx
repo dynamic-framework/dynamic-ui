@@ -810,6 +810,24 @@ describe('<DModal />', () => {
       warn.mockRestore();
     });
 
+    // El título puede llegar de una consulta, dentro de un hijo del header que
+    // se actualiza solo: el diálogo no re-renderiza con él.
+    it('toma el título que llega dentro de un hijo del header', async () => {
+      function LateTitle() {
+        const [title, setTitle] = useState('');
+        useEffect(() => { setTitle('Tarde'); }, []);
+        return title ? <h5>{title}</h5> : null;
+      }
+      render(
+        <DModal name="myDialog">
+          <DModal.Header><LateTitle /></DModal.Header>
+        </DModal>,
+      );
+
+      await waitFor(() => expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel'));
+      expect(dialog()).toHaveAccessibleName('Tarde');
+    });
+
     it('nombra el diálogo con ariaLabel, sin header', () => {
       render(
         <DModal name="myDialog" ariaLabel="Mi diálogo">
