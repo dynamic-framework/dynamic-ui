@@ -4883,9 +4883,12 @@ describe('known-tokens.json al día con el CSS compilado (#1311)', () => {
   describe('build-known-tokens --check', () => {
     const versioned = () => JSON.parse(fs.readFileSync(INVENTORY, 'utf8')).tokens as string[];
     const versionedVersion = () => JSON.parse(fs.readFileSync(INVENTORY, 'utf8')).dynamicUi as string;
-    /** Un CSS con la cabecera de versión y una declaración por token. */
-    const cssWith = (tokens: string[], version = '9.9.9') => write(
-      `/*!\n * dynamic-framework ${version}\n */\n:root {\n${tokens.map((t) => `  ${t}: 0;`).join('\n')}\n}\n`,
+    /**
+     * Un CSS con la cabecera de versión, una declaración por token y lo que se
+     * le añada detrás del bloque `:root`.
+     */
+    const cssWith = (tokens: string[], version = '9.9.9', extra = '') => write(
+      `/*!\n * dynamic-framework ${version}\n */\n:root {\n${tokens.map((t) => `  ${t}: 0;`).join('\n')}\n}\n${extra}`,
       '.css',
     );
 
@@ -4913,6 +4916,38 @@ describe('known-tokens.json al día con el CSS compilado (#1311)', () => {
       expect(result.status).toBe(1);
       expect(result.stderr).toContain('  + --bs-token-nuevo\n');
       expect(result.stderr).toContain(`  - ${first}\n`);
+    });
+
+    // El inventario recoge toda custom property declarada, lleve o no el
+    // prefijo del sistema (#1430). Hasta entonces la extracción filtraba por
+    // `--bs-`, y la única del CSS compilado sin prefijo
+    // (`--font-weight-active-text`, del stepper de escritorio) se quedaba
+    // fuera sin que `--check` lo avisara. Con el token ya renombrado, este
+    // caso es lo único que distingue las dos extracciones.
+    it('sale con 1 si el CSS declara una custom property sin el prefijo', () => {
+      const result = run(BUILD, ['--check', cssWith(versioned(), versionedVersion(), [
+        '.d-step-current .d-step-label {',
+        '  --font-weight-active-text: 500;',
+        '}',
+        '',
+      ].join('\n'))]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('  + --font-weight-active-text\n');
+    });
+
+    // Recoger toda custom property no es recoger todo lo que se le parece: un
+    // nombre solo cuenta en posición de declaración —detrás de `{` o de `;`— y
+    // fuera de los tramos que no son código.
+    it.each([
+      ['un comentario', '/* .a { --bs-token-comentado: 0; } */\n'],
+      ['una cadena entre comillas', '.a::before {\n  content: "{ --bs-token-en-cadena: 0; }";\n}\n'],
+      ['una url sin comillas', '.b {\n  background: url(data:image/svg+xml;--bs-token-en-url:0);\n}\n'],
+      ['un selector con doble guion', '.react-datepicker__header--time--only:hover {\n  color: red;\n}\n'],
+      ['un selector con doble guion, minificado', '.btn{color:red}.x--y--z:hover{color:blue}\n'],
+    ])('no toma por declaración %s', (_caso, extra) => {
+      const result = run(BUILD, ['--check', cssWith(versioned(), versionedVersion(), extra)]);
+      expect(result.stderr).not.toMatch(/^ {2}\+ /m);
+      expect(result.status).toBe(0);
     });
 
     it('no escribe el inventario', () => {

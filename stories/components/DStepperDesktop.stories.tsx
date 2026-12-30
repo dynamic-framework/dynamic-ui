@@ -31,6 +31,7 @@ const meta = {
 | --${PREFIX_BS}step-check-border-color              | .d-stepper-desktop | css color unit  | Checked step border color       |
 | --${PREFIX_BS}step-current-text-color              | .d-stepper-desktop | css color unit  | Current step text color         |
 | --${PREFIX_BS}step-current-background-color        | .d-stepper-desktop | css color unit  | Current step background color   |
+| --${PREFIX_BS}step-current-label-font-weight       | .d-stepper-desktop | css font weight | Current step label font weight  |
 | --${PREFIX_BS}step-line-stroke                     | .d-stepper-desktop | css length unit | Step line size                  |
 | --${PREFIX_BS}step-line-color                      | .d-stepper-desktop | css color unit  | Step line color                 |
 | --${PREFIX_BS}step-label-padding                   | .d-stepper-desktop | css length unit | Step label padding              |
