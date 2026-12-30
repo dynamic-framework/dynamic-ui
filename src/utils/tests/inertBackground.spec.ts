@@ -30,12 +30,15 @@ function buildBody() {
 
 describe('inertBackground', () => {
   afterEach(() => {
-    // Leaves the module state clean for the next case.
+    // Leaves the state clean for the next case. The count of callers lives on
+    // the body, so emptying `innerHTML` does not reset it — and a case that
+    // asks through another copy of the module cannot be released from here.
     requestInertBackground(FIRST, 0, null);
     requestInertBackground(SECOND, 0, null);
     releaseInertPanels(SCOPE);
     releaseInertPanels('other-scope');
     document.body.innerHTML = '';
+    document.body.removeAttribute('data-d-inert-demands');
   });
 
   it('marks every sibling of the portal node, and not the node itself', () => {
@@ -142,6 +145,56 @@ describe('inertBackground', () => {
 
     expect(below).not.toHaveAttribute('inert');
   });
+  // The portal node is taken where it already is, so the page may ship it
+  // nested inside its own root. Marking that ancestor would take the live
+  // panel out of the tree with the rest of the page.
+  describe('with the portal node nested under the app root', () => {
+    function buildNestedBody() {
+      document.body.innerHTML = `
+        <div id="app">
+          <main id="app-content">page</main>
+          <div id="d-portal" class="d-portal"><div class="portal">live dialog</div></div>
+        </div>
+        <footer id="page-footer">footer</footer>
+      `;
+      return {
+        app: document.getElementById('app') as HTMLElement,
+        content: document.getElementById('app-content') as HTMLElement,
+        footer: document.getElementById('page-footer') as HTMLElement,
+        portal: document.getElementById('d-portal') as HTMLElement,
+        panel: document.querySelector('.portal') as HTMLElement,
+      };
+    }
+
+    it('marks what is beside it on the way up, and no ancestor of it', () => {
+      const {
+        app,
+        content,
+        footer,
+        portal,
+        panel,
+      } = buildNestedBody();
+
+      requestInertBackground(FIRST, 1, portal);
+
+      expect(app).not.toHaveAttribute('inert');
+      expect(content).toHaveAttribute('inert');
+      expect(footer).toHaveAttribute('inert');
+      // Which is the point: the panel has to stay usable.
+      expect(panel.closest('[inert]')).toBeNull();
+    });
+
+    it('gives it back the same way', () => {
+      const { content, footer, portal } = buildNestedBody();
+
+      requestInertBackground(FIRST, 1, portal);
+      requestInertBackground(FIRST, 0, portal);
+
+      expect(content).not.toHaveAttribute('inert');
+      expect(footer).not.toHaveAttribute('inert');
+    });
+  });
+
   // #1426 — the state lives in the DOM so that separate copies of the library
   // see each other: a `portalName` has a default value and each micro
   // frontend mounts its own provider, often from its own copy.
@@ -165,29 +218,44 @@ describe('inertBackground', () => {
       const a = Symbol('a');
       const b = Symbol('b');
 
-      copyA.requestInertBackground(a, 1, portal);
-      copyB.requestInertBackground(b, 1, portal);
-      expect(page).toHaveAttribute('inert');
+      try {
+        copyA.requestInertBackground(a, 1, portal);
+        copyB.requestInertBackground(b, 1, portal);
+        expect(page).toHaveAttribute('inert');
 
-      // The copy that closes first used to hand the page back with the panel
-      // of the other one still open.
-      copyA.requestInertBackground(a, 0, portal);
-      expect(page).toHaveAttribute('inert');
+        // The copy that closes first used to hand the page back with the
+        // panel of the other one still open.
+        copyA.requestInertBackground(a, 0, portal);
+        expect(page).toHaveAttribute('inert');
 
-      copyB.requestInertBackground(b, 0, portal);
-      expect(page).not.toHaveAttribute('inert');
+        copyB.requestInertBackground(b, 0, portal);
+        expect(page).not.toHaveAttribute('inert');
+      } finally {
+        // Each copy counts its own callers, so only the copy that asked can
+        // give the request back: a failed expectation above would otherwise
+        // leave the count on the body for the cases that come after.
+        copyA.requestInertBackground(a, 0, portal);
+        copyB.requestInertBackground(b, 0, portal);
+      }
     });
 
     it('does not mark the page twice over', () => {
       const { page, portal } = buildBody();
       const copyA = loadCopy();
       const copyB = loadCopy();
+      const a = Symbol('a');
+      const b = Symbol('b');
 
-      copyA.requestInertBackground(Symbol('a'), 1, portal);
-      copyB.requestInertBackground(Symbol('b'), 1, portal);
+      try {
+        copyA.requestInertBackground(a, 1, portal);
+        copyB.requestInertBackground(b, 1, portal);
 
-      expect(document.querySelectorAll('[data-d-inert-page]')).toHaveLength(1);
-      expect(page).toHaveAttribute('inert');
+        expect(document.querySelectorAll('[data-d-inert-page]')).toHaveLength(1);
+        expect(page).toHaveAttribute('inert');
+      } finally {
+        copyA.requestInertBackground(a, 0, portal);
+        copyB.requestInertBackground(b, 0, portal);
+      }
     });
   });
 
