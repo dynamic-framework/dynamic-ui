@@ -3,9 +3,12 @@ import remarkGfm from 'remark-gfm';
 import { enrichComponentsManifest, propFilter } from './manifest-docgen.ts';
 
 export default {
-  stories: [
-    '../stories/**/*.mdx', 
-    '../stories/**/*.stories.@(js|jsx|ts|tsx)',
+  // `stories/dev` holds manual checks: only `storybook dev` loads it, so it is never published.
+  stories: (_entries: string[], { configType }: { configType?: string }) => [
+    '../stories/*.mdx',
+    '../stories/!(dev)/**/*.mdx',
+    '../stories/!(dev)/**/*.stories.@(js|jsx|ts|tsx)',
+    ...(configType === 'DEVELOPMENT' ? ['../stories/dev/**/*.stories.@(js|jsx|ts|tsx)'] : []),
   ],
 
   addons: [

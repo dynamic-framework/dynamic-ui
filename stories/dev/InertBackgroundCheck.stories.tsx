@@ -23,7 +23,8 @@ import {
 } from '../../src';
 
 /**
- * TEMPORARY: manual checks for #1426, the inert background. To be deleted.
+ * Manual checks for the inert background (#1417). Development only: `stories/dev`
+ * is left out of the published Storybook.
  *
  * What to look at in the devtools, on `<body>` and its children:
  *
@@ -37,18 +38,11 @@ import {
  * `#d-portal` holds the panels and is never marked. The empty
  * `[data-floating-ui-portal]` divs are tooltips that have not opened yet.
  *
- * Two things that do not work, and neither is about `inert`:
- *
- * - The menu of a `DDropdown` with `asPortal` inside a panel is painted
- *   behind it: the menu carries an inline `z-index: 1050` and the modal sits
- *   at `1055`, so `elementFromPoint` over the menu returns the modal. Out of
- *   the tree it is fine — the menu is never marked — but it cannot be seen.
- * - A toast raised with a panel open stays inside the inert page, because
- *   `DToastContainer` does not use a portal. It is #1425, and the button is
- *   here to see it.
+ * Known gap: a toast raised with a panel open stays inside the inert page,
+ * because `DToastContainer` does not use a portal (#1425).
  */
 const meta = {
-  title: 'Context/Inert Background Check',
+  title: 'Dev/Inert Background Check',
   parameters: {
     layout: 'fullscreen',
   },
@@ -358,7 +352,7 @@ export const PortalNameWithColon: Story = {
 };
 
 /* ------------------------------------------------------------------ *
- * The other half of the temporary checks: the names, titles and ids
+ * The other half of the checks: the names, titles and ids
  * that reach — or used to be dropped by — the element that is rendered.
  * ------------------------------------------------------------------ */
 
