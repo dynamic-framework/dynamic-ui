@@ -31,10 +31,14 @@ Run `npm run build` before `npm test`: some tests read the compiled CSS (see [Tr
 | Styles (`src/style`) | `npx stylelint 'src/**/*.scss' --rd`; `npm run build`; `npm run stylelint:compat`; `npm run validate:css-vars`; `npm run check:svg-vars`; `node scripts/theme/build-known-tokens.mjs --check`, and if it fails, `npm run build:known-tokens` and commit `scripts/theme/known-tokens.json` | 3 s; 35 s; under 2 s each |
 | Theme tools (`scripts/theme`) | `npx jest scripts/theme`; `npm run theme:validate -- examples/themes/theme-ejemplo.css` | 33 s; under 1 s |
 | `api.json` and registry scripts (`scripts/generate-*`, `scripts/validate-*`) | `npm run build`; `npm run generate:registry && npm run validate:registry`; `npx jest scripts/` | 35 s; 54 s; 69 s |
-| Stories and MDX (`stories/`) | `npm run eslint:stories`; `node scripts/check-docs-manifest.mjs --stories`; `npm run build` (Storybook serves `dist/` and loads its compiled CSS: `.storybook/main.ts:51-54`, `.storybook/preview-head.html:4`); `npm run build:storybook`, then `node scripts/check-docs-manifest.mjs docs/manifests/docs.json` and `node scripts/check-docs-manifest.mjs docs/manifests/components.json` | 6 s; under 1 s; 35 s; 30 s |
+| Stories and MDX (`stories/`) | `npm run eslint:stories`; `node scripts/check-docs-manifest.mjs --stories`; `npm run build` (Storybook serves `dist/` and loads its compiled CSS: `.storybook/main.ts:54-57`, `.storybook/preview-head.html:4`); `npm run build:storybook`, then `node scripts/check-docs-manifest.mjs docs/manifests/docs.json` and `node scripts/check-docs-manifest.mjs docs/manifests/components.json` | 6 s; under 1 s; 35 s; 30 s |
 | Workflows (`.github/workflows`) | read the `on:` block: workflows that run on `release: published` cannot be exercised by a pull request | — |
 
 `npm run test:coverage` runs the unit tests with a coverage report (72 s).
+
+## Stories for manual checks
+
+Stories that only exist to check a behavior by hand go in `stories/dev/`. `npm run storybook` loads them and `npm run build:storybook` does not (`.storybook/main.ts`), so they never reach the published Storybook or its manifests. They do not replace tests: what must not break is covered by a spec.
 
 ## What runs in CI
 

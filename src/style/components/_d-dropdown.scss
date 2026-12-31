@@ -1,0 +1,18 @@
+// The menu of `DDropdown`, which draws itself with `position: fixed` and its
+// own coordinates. Its place on the z axis is decided here, next to the rest
+// of the scale, and not written by hand in the component.
+.d-dropdown-menu {
+  // The slot it has always had: above the backdrop of a panel, which is what
+  // an inline menu needs when the page scrolls under a sticky header.
+  --#{$prefix}dropdown-zindex: #{$zindex-modal-backdrop};
+
+  // With `asPortal` the menu is drawn in the body, outside the stacking
+  // context of whatever opened it, so a menu inside a modal, an offcanvas or
+  // the confirm modal has to sit above the panel and not only above its
+  // backdrop. The slot of a popover is the one that fits: over every panel —
+  // the confirm modal included, which goes ten above the modal — and under
+  // tooltips and toasts, which have to stay readable over the menu.
+  &.d-dropdown-menu-portal {
+    --#{$prefix}dropdown-zindex: #{$zindex-popover};
+  }
+}

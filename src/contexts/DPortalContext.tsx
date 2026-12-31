@@ -16,9 +16,16 @@ import type {
 } from 'react';
 
 import useDisableBodyScrollEffect from '../hooks/useDisableBodyScrollEffect';
+import useInertBackgroundEffect from '../hooks/useInertBackgroundEffect';
 import usePortal from '../hooks/usePortal';
 import useStackState from '../hooks/useStackState';
 import getKeyboardFocusableElements from '../utils/getKeyboardFocusableElements';
+import {
+  allowFocusWithin,
+  createInertPanelsOwner,
+  inertPanelsBelowTop,
+  releaseInertPanels,
+} from '../utils/inertBackground';
 import { getPortalStack, subscribePortalStack } from './portal/portalStackRegistry';
 
 type PortalComponent<P = any> = FC<PortalProps<P>>;
@@ -99,6 +106,9 @@ export type PortalProps<P = unknown> = {
   payload: P;
 };
 
+/** Wrapper of the stack inside the portal node, so that it can be located. */
+const STACK_CLASS = 'd-portal-stack';
+
 export const DPortalContext = createContext<PortalContextType<any> | undefined>(undefined);
 
 export function DPortalContextProvider<T extends Record<string, unknown>>(
@@ -119,7 +129,50 @@ export function DPortalContextProvider<T extends Record<string, unknown>>(
    * way it came in.
    */
   const triggers = useRef<Array<HTMLElement | null>>([]);
+  /**
+   * The wrapper this provider draws inside the portal node. The node is
+   * shared — two providers can register the same `portalName`, and
+   * `usePortal` keeps the one that is already there — so reading the panels
+   * from the node would hand this provider the panels of the other one.
+   */
+  const stackRef = useRef<HTMLDivElement>(null);
+  /**
+   * Which panel marks belong to this provider. A token and not the
+   * `portalName`, which two providers can share, and unique across copies of
+   * the library, which do not see each other's counters.
+   */
+  const inertOwnerRef = useRef<string>('');
+  if (!inertOwnerRef.current) {
+    inertOwnerRef.current = createInertPanelsOwner();
+  }
   useDisableBodyScrollEffect(Boolean(stack.length));
+  useInertBackgroundEffect(stack.length, portalName);
+
+  // Only the top panel stays reachable. It is read from the DOM and not from
+  // the render because the panels are drawn by the component the consumer
+  // registered: there is nowhere here to hang the attribute on them. They are
+  // read from this provider's own wrapper, never from a selector built with
+  // `portalName`: the name is an id, so one like `portal:billing` is valid
+  // and would throw as a selector, and the node it names can hold the panels
+  // of another provider. The top one is found by id, which `DModal` and
+  // `DOffcanvas` take from `name`; a portal component that does not do the
+  // same cannot be identified, and then no panel is marked at all.
+  //
+  // No dependency list on purpose. The mounted panels change without the stack
+  // changing length — replacing a panel within one event, or the animated
+  // renderer taking over from the static one and remounting them all — and a
+  // stale run here is what leaves the live panel inert.
+  useEffect(() => {
+    const panels = Array.from(stackRef.current?.children ?? [])
+      .filter((child): child is HTMLElement => (
+        child instanceof HTMLElement && child.classList.contains('portal')
+      ));
+    const topName = stack[stack.length - 1]?.name;
+    const top = panels.find((panel) => panel.id === topName) ?? null;
+    inertPanelsBelowTop(inertOwnerRef.current, panels, top);
+  });
+
+  useEffect(() => () => releaseInertPanels(inertOwnerRef.current), []);
 
   // The animated stack (framer-motion) is registered by the overlay components
   // when they are imported; until then the static renderer is used.
@@ -174,6 +227,9 @@ export function DPortalContextProvider<T extends Record<string, unknown>>(
       // from something that is no longer there, and focusing a detached
       // element silently moves the focus to `<body>`.
       if (trigger?.isConnected) {
+        // The background is still inert at this point: React has not painted
+        // again yet, and focusing inside an inert subtree does nothing.
+        allowFocusWithin(trigger);
         trigger.focus();
       }
     },
@@ -209,7 +265,10 @@ export function DPortalContextProvider<T extends Record<string, unknown>>(
 
   useEffect(() => {
     const keyEvent = (event: KeyboardEvent) => {
-      const lastPortal = document.querySelector(`#${portalName} > div > div:last-child`);
+      // From this provider's wrapper, for the same two reasons as above: a
+      // `portalName` with a `:` is a valid id and an invalid selector, and
+      // the node can hold the panels of another provider.
+      const lastPortal = stackRef.current?.lastElementChild ?? null;
       if (event.key === 'Escape') {
         if (lastPortal) {
           handleClose(lastPortal as HTMLElement);
@@ -237,7 +296,7 @@ export function DPortalContextProvider<T extends Record<string, unknown>>(
     return () => {
       window.removeEventListener('keydown', keyEvent);
     };
-  }, [handleClose, portalName, stack.length]);
+  }, [handleClose, stack.length]);
 
   return (
     <DPortalContext.Provider value={value}>
@@ -246,6 +305,8 @@ export function DPortalContextProvider<T extends Record<string, unknown>>(
         // eslint-disable-next-line max-len
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions
         <div
+          ref={stackRef}
+          className={STACK_CLASS}
           onClick={({ target }) => handleClose(target as Element)}
           onKeyDown={() => {}}
         >

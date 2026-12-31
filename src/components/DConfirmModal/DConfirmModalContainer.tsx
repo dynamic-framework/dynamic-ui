@@ -13,6 +13,7 @@ import {
 } from './confirmModalStore';
 import DConfirmModalUI from './DConfirmModalUI';
 import useDisableBodyScrollEffect from '../../hooks/useDisableBodyScrollEffect';
+import useInertBackgroundEffect from '../../hooks/useInertBackgroundEffect';
 import getKeyboardFocusableElements from '../../utils/getKeyboardFocusableElements';
 
 type Props = {
@@ -63,6 +64,7 @@ export default function DConfirmModalContainer(
   }, [store]);
 
   useDisableBodyScrollEffect(lockScroll && entries.length > 0);
+  useInertBackgroundEffect(entries.length, nodeId);
 
   // Capture Escape and Tab for the top confirm modal without affecting the
   // portal stack underneath, which handles both for its own panels. The
