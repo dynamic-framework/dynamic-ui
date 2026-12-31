@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
@@ -16,6 +21,12 @@ type Props = {
   lockScroll?: boolean;
   staticBackdrop?: boolean;
 };
+
+/** Whether the target is the backdrop or the `.modal` layer, never the dialog itself. */
+const isOutsideDialog = (target: EventTarget) => (
+  target instanceof Element
+  && (target.classList.contains('backdrop') || target.classList.contains('modal'))
+);
 
 /**
  * Container that renders confirm modals into the specified portal node.
@@ -41,6 +52,8 @@ export default function DConfirmModalContainer(
   const shouldReduceMotion = useReducedMotion();
   const store = useConfirmModalStore();
   const [entries, setEntries] = useState<ConfirmModalEntry[]>([]);
+  // A drag across the edge of the dialog ends in a click on the `.modal` layer.
+  const pressTouchedDialogRef = useRef(false);
 
   useEffect(() => {
     const unsubscribe = store.subscribe((next) => {
@@ -143,10 +156,7 @@ export default function DConfirmModalContainer(
     if (entry.staticBackdrop ?? staticBackdrop) {
       return;
     }
-    const target = event.target as HTMLElement;
-    const isOutside = target.classList.contains('backdrop')
-      || target.classList.contains('modal');
-    if (!isOutside) {
+    if (pressTouchedDialogRef.current || !isOutsideDialog(event.target)) {
       return;
     }
     // `onDismissAction` is what ignores the click while `onConfirm` runs; an
@@ -166,6 +176,12 @@ export default function DConfirmModalContainer(
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions
         <motion.div
           key={entry.id}
+          onMouseDown={({ target }) => {
+            pressTouchedDialogRef.current = !isOutsideDialog(target);
+          }}
+          onMouseUp={({ target }) => {
+            pressTouchedDialogRef.current ||= !isOutsideDialog(target);
+          }}
           onClick={(event) => handleOutsideClick(entry, event)}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

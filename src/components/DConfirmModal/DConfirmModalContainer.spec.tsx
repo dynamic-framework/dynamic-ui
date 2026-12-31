@@ -1,6 +1,11 @@
 /// <reference types="@testing-library/jest-dom" />
 
-import { act, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DConfirmModalContainer from './DConfirmModalContainer';
 import {
@@ -260,6 +265,24 @@ describe('<DConfirmModalContainer />', () => {
       await user.click(layer(selector));
 
       expect(onDismissAction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['inside and ends outside', '.d-confirm-modal-body', '.modal'],
+      ['outside and ends inside', '.modal', '.d-confirm-modal-body'],
+    ])('should not dismiss when the press starts %s', async (_name, from, to) => {
+      const user = userEvent.setup();
+      const store = createConfirmModalStore();
+      const { onDismissAction } = openOne(store, { containerStaticBackdrop: false });
+
+      // The browser sends the click of a drag to the common ancestor, `.modal`.
+      fireEvent.mouseDown(layer(from));
+      fireEvent.mouseUp(layer(to));
+      fireEvent.click(layer('.modal'));
+      expect(onDismissAction).not.toHaveBeenCalled();
+
+      await user.click(layer('.modal'));
+      expect(onDismissAction).toHaveBeenCalledTimes(1);
     });
 
     it('should fall back to onCloseAction for an entry pushed without onDismissAction', async () => {
