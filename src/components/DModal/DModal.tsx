@@ -15,7 +15,7 @@ import { PREFIX_BS } from '../config';
 import DPortalStack from '../../contexts/portal/DPortalStack';
 import { registerPortalStack } from '../../contexts/portal/portalStackRegistry';
 import getKeyboardFocusableElements from '../../utils/getKeyboardFocusableElements';
-import givesAccessibleName from '../../utils/givesAccessibleName';
+import givesAccessibleName, { NAMING_ATTRIBUTES } from '../../utils/givesAccessibleName';
 import warnUnnamedDialog from '../../utils/warnUnnamedDialog';
 import DModalHeader from './components/DModalHeader';
 import DModalLabelContext from './components/DModalLabelContext';
@@ -122,9 +122,8 @@ function DModal(
       childList: true,
       characterData: true,
       attributes: true,
-      // Nombrar no es solo poner texto: el título puede llegar con su propio
-      // `aria-label`, o con el `alt` de la imagen que lo compone.
-      attributeFilter: ['id', 'aria-label', 'alt'],
+      // Nombrar no es solo poner texto: también lo hacen estos atributos.
+      attributeFilter: ['id', ...NAMING_ATTRIBUTES],
     });
     return () => observer.disconnect();
   }, [headerOwnsLabel, findTitle]);

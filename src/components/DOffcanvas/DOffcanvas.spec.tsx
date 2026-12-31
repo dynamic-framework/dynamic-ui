@@ -907,6 +907,30 @@ describe('<DOffcanvas />', () => {
       expect(dialog()).toHaveAccessibleName('Tarde');
     });
 
+    // jsdom no calcula el nombre desde un `title` descendiente; el navegador sí.
+    it('toma un título que nombra con el atributo title nativo', () => {
+      render(
+        <DOffcanvas name="myDialog">
+          <DOffcanvas.Header><span title="Ajustes" /></DOffcanvas.Header>
+        </DOffcanvas>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+    });
+
+    it('toma el atributo title que llega después de abrir', async () => {
+      render(
+        <DOffcanvas name="myDialog">
+          <DOffcanvas.Header><span data-testid="title" /></DOffcanvas.Header>
+        </DOffcanvas>,
+      );
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+
+      screen.getByTestId('title').setAttribute('title', 'Tarde');
+
+      await waitFor(() => expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel'));
+    });
+
     it('nombra el diálogo con ariaLabel, sin header', () => {
       render(
         <DOffcanvas name="myDialog" ariaLabel="Mi diálogo">

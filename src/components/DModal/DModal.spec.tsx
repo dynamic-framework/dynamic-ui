@@ -828,6 +828,30 @@ describe('<DModal />', () => {
       expect(dialog()).toHaveAccessibleName('Tarde');
     });
 
+    // jsdom no calcula el nombre desde un `title` descendiente; el navegador sí.
+    it('toma un título que nombra con el atributo title nativo', () => {
+      render(
+        <DModal name="myDialog">
+          <DModal.Header><span title="Ajustes" /></DModal.Header>
+        </DModal>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+    });
+
+    it('toma el atributo title que llega después de abrir', async () => {
+      render(
+        <DModal name="myDialog">
+          <DModal.Header><span data-testid="title" /></DModal.Header>
+        </DModal>,
+      );
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+
+      screen.getByTestId('title').setAttribute('title', 'Tarde');
+
+      await waitFor(() => expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel'));
+    });
+
     it('nombra el diálogo con ariaLabel, sin header', () => {
       render(
         <DModal name="myDialog" ariaLabel="Mi diálogo">

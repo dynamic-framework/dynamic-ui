@@ -1,8 +1,9 @@
-/** Descendants that carry a name of their own into the name of their ancestor. */
-const NAMING_DESCENDANT = '[alt], [aria-label]';
+/** Attributes that name an element, and with it the ancestor that contains it. */
+export const NAMING_ATTRIBUTES = ['aria-label', 'alt', 'title'];
+const NAMING_DESCENDANT = NAMING_ATTRIBUTES.map((attribute) => `[${attribute}]`).join(', ');
 
-function hasAttributeText(element: Element, attribute: string): boolean {
-  return !!element.getAttribute(attribute)?.trim();
+function hasNamingAttribute(element: Element): boolean {
+  return NAMING_ATTRIBUTES.some((attribute) => !!element.getAttribute(attribute)?.trim());
 }
 
 /**
@@ -11,8 +12,9 @@ function hasAttributeText(element: Element, attribute: string): boolean {
  *
  * Its own `aria-label` wins, and what is left is the name built from its
  * contents: the text, and the name each descendant brings — the `alt` of an
- * image, the `aria-label` of a wrapped title. A title is usually plain text,
- * but it is not the only shape one takes: `<h2 id="…" aria-label="Settings" />`
+ * image, the `aria-label` of a wrapped title, a native `title`. A title is
+ * usually plain text, but it is not the only shape one takes:
+ * `<h2 id="…" aria-label="Settings" />`
  * and `<span id="…"><img alt="Settings" /></span>` name just as well, and
  * reading only `textContent` would call both of them empty.
  *
@@ -32,7 +34,7 @@ export default function givesAccessibleName(element: Element | null | undefined)
     return false;
   }
 
-  if (hasAttributeText(element, 'aria-label') || hasAttributeText(element, 'alt')) {
+  if (hasNamingAttribute(element)) {
     return true;
   }
 
@@ -41,7 +43,5 @@ export default function givesAccessibleName(element: Element | null | undefined)
   }
 
   return Array.from(element.querySelectorAll(NAMING_DESCENDANT))
-    .some((descendant) => (
-      hasAttributeText(descendant, 'alt') || hasAttributeText(descendant, 'aria-label')
-    ));
+    .some(hasNamingAttribute);
 }
