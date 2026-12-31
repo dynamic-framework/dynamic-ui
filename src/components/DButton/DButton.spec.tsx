@@ -3,6 +3,7 @@
 import {
   fireEvent,
   render,
+  screen,
 } from '@testing-library/react';
 import DButton from './DButton';
 import { DContextProvider } from '../../contexts';
@@ -298,6 +299,101 @@ describe('<DButton />', () => {
     expect(anchor).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
+  it('Should forward the global attributes, the aria-* ones and the handlers to the anchor', () => {
+    // Without href these reach the <button> through `rest`; the anchor used
+    // to drop them (#1449).
+    const onFocus = jest.fn();
+
+    render(
+      <DButton
+        text="Ver"
+        href="/detalle"
+        id="ver"
+        title="Ver el detalle"
+        tabIndex={-1}
+        aria-describedby="nota"
+        data-testid="ver"
+        onFocus={onFocus}
+      />,
+    );
+
+    const anchor = screen.getByRole('link');
+    expect(anchor).toHaveAttribute('id', 'ver');
+    expect(anchor).toHaveAttribute('title', 'Ver el detalle');
+    expect(anchor).toHaveAttribute('tabindex', '-1');
+    expect(anchor).toHaveAttribute('aria-describedby', 'nota');
+    expect(anchor).toHaveAttribute('data-testid', 'ver');
+
+    fireEvent.focus(anchor);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it('Should not forward the button-only attributes to the anchor', () => {
+    render(
+      <DButton
+        text="Ver"
+        href="/detalle"
+        form="checkout"
+        formAction="/pagar"
+        formMethod="post"
+        name="accion"
+        value="ver"
+        type="submit"
+      />,
+    );
+
+    const anchor = screen.getByRole('link');
+    ['form', 'formaction', 'formmethod', 'name', 'value', 'type'].forEach((attribute) => {
+      expect(anchor).not.toHaveAttribute(attribute);
+    });
+  });
+
+  it('Should keep the computed anchor attributes while loading', () => {
+    const onClick = jest.fn();
+
+    render(
+      <DButton
+        text="Ver"
+        href="/detalle"
+        loading
+        dataAttributes={{ 'data-origin': 'card' }}
+        onClick={onClick}
+      />,
+    );
+
+    const anchor = screen.getByRole('link');
+    expect(anchor).toHaveAttribute('aria-busy', 'true');
+    expect(anchor).toHaveAttribute('aria-disabled', 'true');
+    expect(anchor).toHaveAttribute('data-origin', 'card');
+
+    fireEvent.click(anchor);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  // The component blocks the click while loading, so it is the one that gets
+  // to say so: these two are its own state, not props being forwarded.
+  it('Should keep the computed anchor state over a conflicting value', () => {
+    const onClick = jest.fn();
+
+    render(
+      <DButton
+        text="Ver"
+        href="/detalle"
+        loading
+        aria-busy={false}
+        aria-disabled={false}
+        onClick={onClick}
+      />,
+    );
+
+    const anchor = screen.getByRole('link');
+    expect(anchor).toHaveAttribute('aria-busy', 'true');
+    expect(anchor).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(anchor);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['primary', 'Soft Primary'],
     ['secondary', 'Soft Secondary'],
@@ -343,6 +439,71 @@ describe('<DButton />', () => {
     const btn = container.querySelector('button');
     expect(btn).toHaveClass('btn-soft-primary');
     expect(btn).toBeDisabled();
+  });
+
+  // #1438: these six props configure the button that `DInput` and `DSelect`
+  // render their icon as. Here the icons are drawn, so the props do nothing
+  // and are deprecated; what they must not do is reach the DOM.
+  describe('deprecated icon props', () => {
+    const deprecatedIconProps = {
+      iconStartDisabled: true,
+      iconStartAriaLabel: 'Start icon',
+      iconStartTabIndex: -1,
+      iconEndDisabled: true,
+      iconEndAriaLabel: 'End icon',
+      iconEndTabIndex: -1,
+    };
+
+    const iconAttributes = (element: HTMLElement) => element
+      .getAttributeNames()
+      .filter((name) => name.startsWith('icon'));
+
+    // The warning is checked here, on the first render of these props in the
+    // file: React only warns once per prop name, so a later test would pass
+    // whether or not the props reach the DOM.
+    it('leaves no icon attribute on the button and no warning from React', () => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      render(
+        <DButton
+          text="Send"
+          iconStart="ArrowLeft"
+          iconEnd="ArrowRight"
+          {...deprecatedIconProps}
+        />,
+      );
+
+      expect(iconAttributes(screen.getByRole('button'))).toEqual([]);
+      expect(error).not.toHaveBeenCalled();
+      error.mockRestore();
+    });
+
+    it('leaves no icon attribute on the anchor', () => {
+      render(
+        <DButton
+          text="Go"
+          href="/payments"
+          iconStart="ArrowLeft"
+          iconEnd="ArrowRight"
+          {...deprecatedIconProps}
+        />,
+      );
+
+      expect(iconAttributes(screen.getByRole('link'))).toEqual([]);
+    });
+
+    it('keeps drawing both icons', () => {
+      const { container } = render(
+        <DButton
+          text="Send"
+          iconStart="ArrowLeft"
+          iconEnd="ArrowRight"
+          {...deprecatedIconProps}
+        />,
+      );
+
+      expect(container.querySelectorAll('.d-icon')).toHaveLength(2);
+    });
   });
 
   it('Should render soft variant in loading state', () => {

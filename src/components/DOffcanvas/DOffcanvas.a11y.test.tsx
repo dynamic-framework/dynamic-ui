@@ -130,4 +130,41 @@ describe('<DOffcanvas /> a11y', () => {
       expect.arrayContaining(['duplicate-id-aria', 'aria-dialog-name']),
     );
   });
+
+  // #1416 — los casos sin ids puestos a mano: el header se adjudica el id del
+  // título solo, y sin título el nombre tiene que venir de `ariaLabel`.
+  it('should have no violations without header, named with ariaLabel', async () => {
+    const { container } = render(
+      <DOffcanvas name="myDialog" ariaLabel="My dialog">
+        <DOffcanvas.Body>Test Body</DOffcanvas.Body>
+      </DOffcanvas>,
+    );
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  it('should have no violations with a header title and no ids of our own', async () => {
+    const { container } = render(
+      <DOffcanvas name="myDialog">
+        <DOffcanvas.Header>Test Header</DOffcanvas.Header>
+        <DOffcanvas.Body>Test Body</DOffcanvas.Body>
+      </DOffcanvas>,
+    );
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  it('should have no violations with a header that only closes, named with ariaLabel', async () => {
+    const { container } = render(
+      <DOffcanvas name="myDialog" ariaLabel="My dialog">
+        <DOffcanvas.Header showCloseButton onClose={jest.fn()} />
+        <DOffcanvas.Body>Test Body</DOffcanvas.Body>
+      </DOffcanvas>,
+    );
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
 });

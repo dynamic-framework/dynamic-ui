@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import DOtp from '../../src/components/DOtp';
-import { DCard } from '../../src';
+import { DAlert, DCard } from '../../src';
 import { PropsOtp } from '../../src/components/DOtp/DOtp';
 
 const meta = {
@@ -19,8 +19,27 @@ It includes:
 - Countdown timer with resend action.
 - Submit button with async handling.
 - Customizable texts and layout.
+- A slot for your own content, see below.
 
 Ideal for **banking**, **insurance**, and **financial** applications.
+
+## Your own content
+
+\`children\` are rendered at the end of the content area: after the code fields and the
+countdown, above the divider that separates the footer. They sit inside \`.d-otp-content\`,
+so they take its spacing like the rest of the sections.
+
+\`\`\`jsx
+<DOtp action={verify}>
+  <DAlert color="info" role="status">
+    We sent the code to the phone ending in 1234.
+  </DAlert>
+</DOtp>
+\`\`\`
+
+Use it for what belongs to this step — where the code was sent, a notice about how long it
+lasts — and \`texts\` for the texts the component already draws: the title, the submit
+button, the resend link and the contact line, which also accepts a node.
         `,
       },
     },
@@ -48,13 +67,21 @@ Ideal for **banking**, **insurance**, and **financial** applications.
     },
     texts: {
       control: 'object',
-      description: 'Customizable texts for labels, buttons, and messages.',
+      description: 'Customizable texts for labels, buttons, and messages. `countdown` '
+        + '(`(secondsLeft) => string`) writes the countdown line and `pinAriaLabel` '
+        + '(`(index, total) => string`) names each code field, the two texts that are not '
+        + 'plain strings because their word order changes with the language.',
       table: { category: 'Content' },
     },
     className: {
       control: 'text',
       description: 'Custom classes',
       table: { category: 'Appearance' },
+    },
+    children: {
+      control: false,
+      description: 'Own content, rendered after the code fields and the countdown, above the divider that separates the footer.',
+      table: { category: 'Content', type: { summary: 'ReactNode' } },
     },
   },
   tags: ['autodocs'],
@@ -90,6 +117,28 @@ export const Default: Story = {
   render: Template,
   args: {},
 };
+
+// 📦 Own content inside the OTP step
+export const WithOwnContent: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'Anything passed as `children` is rendered after the code fields and the countdown, above the divider that separates the footer.',
+      },
+    },
+  },
+  render: function Render(args) {
+    return (
+      <Template {...args}>
+        <DAlert color="info" role="status">
+          We sent the code to the phone ending in 1234.
+        </DAlert>
+      </Template>
+    );
+  },
+  args: {},
+};
+
 // 🕓 Custom countdown + different texts
 export const CustomTexts: Story = {
   render: Template,

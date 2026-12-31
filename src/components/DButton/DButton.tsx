@@ -12,6 +12,7 @@ import classNames from 'classnames';
 
 import DIcon from '../DIcon';
 import { useResponsiveProp, ResponsiveProp } from '../../hooks/useResponsiveProp';
+import omitButtonOnlyProps from '../../utils/omitButtonOnlyProps';
 import { useDContext } from '../../contexts';
 import type {
   BaseProps,
@@ -19,15 +20,13 @@ import type {
   ClassMap,
   ComponentColor,
   ComponentSize,
-  EndIconProps,
-  StartIconProps,
+  StaticIconProps,
 } from '../interface';
 
 interface Props
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'>,
   BaseProps,
-  StartIconProps,
-  EndIconProps {
+  StaticIconProps {
   href?: string;
   target?: React.AnchorHTMLAttributes<HTMLAnchorElement>['target'];
   rel?: React.AnchorHTMLAttributes<HTMLAnchorElement>['rel'];
@@ -55,6 +54,15 @@ const DButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, Props>((props,
     iconEndFamilyClass,
     iconEndFamilyPrefix,
     iconEndMaterialStyle,
+    // Deprecated and without effect here: the icons are drawn, not rendered as
+    // buttons. Taken out of `rest` so they stop reaching the DOM, where React
+    // warns about them and leaves attributes like `iconstartarialabel`.
+    iconStartDisabled,
+    iconStartAriaLabel,
+    iconStartTabIndex,
+    iconEndDisabled,
+    iconEndAriaLabel,
+    iconEndTabIndex,
     loading = false,
     loadingText,
     loadingAriaLabel,
@@ -161,10 +169,14 @@ const DButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, Props>((props,
             : undefined),
         }}
         aria-label={ariaLabel}
-        aria-busy={loading}
-        aria-disabled={isDisabled}
         onClick={handleClick}
         {...dataAttributes}
+        {...omitButtonOnlyProps(rest)}
+        // After the spread: these are not forwarded props but the state of
+        // the component itself, which already blocks the click while loading.
+        // An `aria-busy={false}` from the caller would announce otherwise.
+        aria-busy={loading}
+        aria-disabled={isDisabled}
       >
         {loading && (
           <span className="btn-loading">
