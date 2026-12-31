@@ -40,9 +40,9 @@ Follow the [Setup guide](#setup-apptsx) below to wrap your application.
 | `cancelLabel` | `string` | | `'Cancel'` | Label for the cancel/close button. |
 | `confirmColor` | `ConfirmModalColor` | | `'primary'` | Color variant of the confirm button. |
 | `onConfirm` | `() => void \| Promise<void>` | ✅ | — | Async-safe callback executed when the user confirms. The modal stays open (with a loading state) until the promise resolves. |
-| `onClose` | `() => void` | | — | Called after the modal closes via the cancel button or the X icon. |
+| `onClose` | `() => void` | | — | Called after the modal closes without confirming: the cancel button, the X icon, Escape, or a click outside when `staticBackdrop` is `false`. |
 | `critical` | `CriticalConfirmConfig` | | — | Enables a critical confirmation mode that requires the user to type a specific code before confirming. |
-| `staticBackdrop` | `boolean` | | the value of the container | Whether a click outside the dialog leaves it open, the same meaning the prop has in `DModal` and `DOffcanvas`. Overrides the container for this confirmation. |
+| `staticBackdrop` | `boolean` | | the value of the container | Whether a click outside the dialog leaves it open. Overrides the container for this confirmation. Unlike in `DModal` and `DOffcanvas`, it does not affect Escape, which always closes the confirmation. |
 
 ### `ConfirmModalColor`
 
@@ -197,7 +197,7 @@ export function DeleteAccountButton() {
 
 ## Using `onClose` callback
 
-`onClose` fires after the modal closes via the cancel button or the X icon. Use it to react to user cancellation.
+`onClose` fires after the modal closes without confirming: the cancel button, the X icon, Escape, or a click outside when `staticBackdrop` is `false`. Use it to react to user cancellation.
 
 <Source
   code={`const confirm = useConfirmModal({
