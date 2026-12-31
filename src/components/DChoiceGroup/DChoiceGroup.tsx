@@ -78,22 +78,7 @@ type CommonProps = BaseProps & {
   optionClassName?: string;
 };
 
-/*
- * A group has to be named, so one of the two ways of naming it is required.
- *
- * Making both optional let `<DChoiceGroup options={…} />` typecheck into a
- * `<fieldset>` with no `<legend>` and no `aria-label` — a group that assistive
- * technology cannot announce, and nothing in the type system said so.
- *
- * It is required here rather than warned about at runtime because here it can
- * be: nothing else reaches the fieldset. `dataAttributes` is typed to `data-*`
- * only, so `aria-labelledby` and `title` — the escape hatches that keep
- * `DButtonIcon` on a runtime warning — are not available to a consumer. With
- * no third way to name the group, the two paths are the whole set.
- *
- * Both together stays legal: the visible label wins, and `ariaLabel` next to
- * it is redundant rather than wrong.
- */
+/* One of the two is required: without a name, the fieldset is announced as an unnamed group. */
 type NamingProps =
   | {
     /** A visible name for the group. Also becomes its accessible name. */
@@ -194,14 +179,7 @@ export default function DChoiceGroup(
     warnMissingGroupName(name);
   }
 
-  /*
-   * One state for both shapes.
-   *
-   * A single-select group is the same thing as a multi-select one that holds
-   * at most one value, so the whole component works in arrays and only the
-   * boundary — what arrives in `value`, what leaves through `onChange` —
-   * knows the difference.
-   */
+  /* The state is always an array; only `value` and `onChange` tell the two modes apart. */
   const selected = useMemo<string[]>(() => {
     if (value === undefined) return [];
     return Array.isArray(value) ? value : [value];
@@ -239,40 +217,7 @@ export default function DChoiceGroup(
       : [...current, optionValue]);
   }, [current, emit, multiple]);
 
-  /*
-   * A native form reset.
-   *
-   * The inputs are React-controlled, so the browser restores them to the
-   * `defaultChecked` React wrote at mount — the DOM lands on the right values
-   * — but no `change` event fires and this component's state never hears
-   * about it. Three things go wrong, all of them silent:
-   *
-   *   - the state still holds the old selection, so the next render for any
-   *     reason at all puts it back and the reset undoes itself;
-   *   - a required multi-select counts a selection that is no longer checked,
-   *     so an emptied group passes validation and the form submits;
-   *   - `onChange` never fires, so anything the consumer derives from the
-   *     value stays on the pre-reset answer.
-   *
-   * `reset` fires BEFORE the browser restores the controls, so the work has
-   * to be deferred to land after them. A microtask is NOT late enough, and
-   * the difference is invisible from a test:
-   *
-   *   user clicks the button   listener -> microtask -> RESTORE
-   *   script calls form.reset()  listener -> RESTORE  -> microtask
-   *
-   * On the path a reader actually takes, the microtask checkpoint happens the
-   * moment the listener returns and the stack empties — still inside the
-   * activation behaviour, before the restore algorithm runs. Calling
-   * `form.reset()` keeps the stack busy until after the restore, so the
-   * microtask lands on the other side of it. Measured in Chromium, not
-   * reasoned about: a radio group reset by a click reported the OLD value
-   * from its microtask and the restored one from a timeout.
-   *
-   * So a whole task it is. Anything that only flushes microtasks — including
-   * the obvious `await Promise.resolve()` in a test — is testing the one
-   * ordering that was never broken.
-   */
+  /* A native reset restores the inputs without firing `change`, so the state has to follow it. */
   const fieldsetRef = useRef<HTMLFieldSetElement>(null);
   const [, resyncDom] = useReducer((tick: number) => tick + 1, 0);
 
@@ -288,25 +233,17 @@ export default function DChoiceGroup(
     const form = fieldsetRef.current?.form;
     if (!form) return undefined;
 
-    /*
-     * Cancelled on unmount. A task is long enough to outlive the component,
-     * and in the uncontrolled branch this callback calls the consumer's
-     * `onChange` — which has no business firing for a group that is gone.
-     */
+    /* Cleared on unmount, so `onChange` never fires for a group that is gone. */
     const pending = new Set<number>();
 
     const handleReset = (event: Event) => {
+      /* A task and not a microtask: on a user click, microtasks run before the browser restores. */
       const timer = window.setTimeout(() => {
         pending.delete(timer);
         if (event.defaultPrevented) return;
         const state = reset.current;
 
-        /*
-         * Controlled: the value is the consumer's, and a reset is not their
-         * decision to change it. The DOM has moved, though, and React will
-         * not notice on its own — so the group re-renders to write the
-         * consumer's value back over what the browser just did.
-         */
+        /* Controlled: re-render to write the value back over what the browser restored. */
         if (state.isControlled) {
           resyncDom();
           return;
@@ -333,32 +270,16 @@ export default function DChoiceGroup(
     };
   }, []);
 
-  /*
-   * "At least one" for a group of checkboxes.
-   *
-   * There is no HTML attribute for it: `required` on a checkbox is about that
-   * checkbox. So the constraint is carried by one of them through
-   * `setCustomValidity`, which is enough to make the whole form invalid, block
-   * submission and get the browser to report it — without claiming that any
-   * single box is the required one.
-   *
-   * It goes on the first option that can actually hold it. A disabled control
-   * is barred from constraint validation, so hanging the group's only
-   * constraint on one would silently drop it.
-   */
+  /* HTML has no "at least one" for checkboxes: the first enabled option carries the constraint. */
   const constraintRef = useRef<HTMLInputElement>(null);
   const constraintIndex = useMemo(() => (
     options.findIndex((option) => !option.disabled)
   ), [options]);
 
-  /*
-   * Which element currently holds the constraint. Keys are option values, so
-   * a change here is a change of DOM node — and the signal that the effect
-   * has to move with it.
-   */
+  /* Changes when the constraint moves to another input, and the effect has to follow it. */
   const constraintKey = options[constraintIndex]?.value;
 
-  /* Counted against what is on screen, not against what state remembers. */
+  /* Counted over the rendered options: a value with no enabled option is not a selection. */
   const selectedCount = useMemo(() => (
     options.reduce((total, option) => (
       !option.disabled && current.includes(option.value) ? total + 1 : total
@@ -375,18 +296,11 @@ export default function DChoiceGroup(
         : (requiredMessage || 'Select at least one option.'),
     );
 
-    /*
-     * Runs before the next pass and on unmount, against the element this pass
-     * captured — which by then may no longer be the one the ref points at.
-     * That is the point: it is how the previous holder gives the error back.
-     */
+    /* Clears the error on the input this pass captured, which may no longer hold the ref. */
     return () => { input.setCustomValidity(''); };
   }, [constraintKey, disabled, multiple, required, requiredMessage, selectedCount]);
 
-  /*
-   * `true` keeps the listener on: a responsive size has to follow the viewport
-   * while it changes, not only on the render that happened to mount it.
-   */
+  /* Listens to the viewport only when `size` is responsive. */
   const { responsivePropValue } = useResponsiveProp(typeof size === 'object');
   const resolvedSize = useMemo(() => {
     if (!size) return undefined;
@@ -417,23 +331,7 @@ export default function DChoiceGroup(
         {options.map((option, index) => {
           const id = `${reactId}-${option.value}`;
           return (
-            /*
-             * The input lives inside its own label, not next to it.
-             *
-             * It is clipped out of sight, which takes it out of flow — and the
-             * static position of an out-of-flow child of a flex or a grid
-             * container is that container's content box, not the place the
-             * element would have taken in the flow. Side by side, every input
-             * in the group landed on the same point: the start of the options
-             * row. In the single-line layout the docs suggest, tabbing to an
-             * option then scrolled the row back to the first one, carrying the
-             * option being focused off the screen.
-             *
-             * Inside the label the anchor is the option itself, so the browser
-             * scrolls to what the reader is actually moving to. The stylesheet
-             * reads the state with `:has()` for the same reason — there is no
-             * sibling left to combine with.
-             */
+            /* Nested so that focusing the clipped input scrolls to its own option. */
             <label
               key={option.value}
               className={classNames('d-choice', optionClassName)}
@@ -448,11 +346,7 @@ export default function DChoiceGroup(
                 value={option.value}
                 checked={current.includes(option.value)}
                 disabled={option.disabled}
-                /*
-                 * Radios only. On a checkbox this would demand that box in
-                 * particular, so every option would have to be ticked; the
-                 * group-level constraint above covers that case instead.
-                 */
+                /* Radios only: on a checkbox it would demand that box in particular. */
                 required={required && !multiple}
                 onChange={handleChange(option.value)}
                 {...invalid && { 'aria-invalid': true }}

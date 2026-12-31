@@ -1,20 +1,7 @@
-/**
- * Groups already reported, keyed by the form name they carry, so one unnamed
- * group only warns once however often it re-renders.
- */
+/** Names already reported, so each group warns once. */
 const warnedGroups = new Set<string>();
 
-/**
- * Warns, once per group and only outside production builds, that a choice
- * group has no accessible name.
- *
- * The type already requires `label` or `ariaLabel`, so TypeScript catches this
- * before it ships. This is for the consumers the type cannot reach: plain
- * JavaScript, and anyone who casts past it.
- *
- * The `process.env.NODE_ENV` guard is what bundlers constant-fold, so the whole
- * call — and this module — drops out of a consumer's production bundle.
- */
+/** For the callers the type cannot reach. The caller guards it with `NODE_ENV`. */
 export default function warnMissingGroupName(name: string): void {
   if (warnedGroups.has(name)) return;
 

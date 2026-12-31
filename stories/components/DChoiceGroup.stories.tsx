@@ -697,20 +697,7 @@ export const FiltersExample: Story = {
   },
 };
 
-/*
- * A dark zone, written out rather than switched on.
- *
- * Dynamic compiles with `$enable-dark-mode: false`, so there is no global dark
- * scheme: a dark area is a ZONE — a subtree carrying `data-bs-theme` that
- * declares its own tokens and inherits the rest from `:root`. The attribute is
- * `data-bs-theme`, not `data-theme`.
- *
- * Each token is declared as the triplet AND its wrapper, which is the part
- * that catches people out: a custom property is computed where it is declared
- * and inherited already resolved, so a zone that only moves `--bs-body-bg-rgb`
- * leaves everything reading `--bs-body-bg` on the `:root` value. See the
- * Zones section of Design Tokens.
- */
+/* A dark zone redeclares each token as triplet and wrapper. See Zones in Design Tokens. */
 const DARK_ZONE = {
   '--bs-body-bg-rgb': '17, 24, 39',
   '--bs-body-bg': 'rgb(17, 24, 39)',

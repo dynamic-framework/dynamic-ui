@@ -9,14 +9,7 @@ const MATERIALS = [
   { value: 'cotton', label: 'Cotton' },
 ];
 
-/**
- * The reason this is a component and not a snippet to copy.
- *
- * A control that looks like buttons is usually built by hiding a radio with
- * `display: none` and painting a label over it — which takes the radio out of
- * the tab order and out of the accessibility tree, leaving the whole group
- * unreachable by keyboard. The tests below pin the parts that prevent it.
- */
+/** Hiding the inputs with `display: none` would leave the group unreachable by keyboard. */
 describe('<DChoiceGroup /> a11y', () => {
   it('has no violations with default props', async () => {
     const { container } = render(<DChoiceGroup options={MATERIALS} label="Main material" />);
@@ -57,11 +50,7 @@ describe('<DChoiceGroup /> a11y', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  /**
-   * The regression guard. A clipped input is still focusable and still
-   * announced; one hidden with a display utility is neither, and that is the
-   * exact mistake this component exists to stop repeating.
-   */
+  /** A clipped input can still be focused; one hidden with a display utility cannot. */
   it('never hides its inputs from the keyboard or the accessibility tree', () => {
     const { container } = render(<DChoiceGroup options={MATERIALS} label="Main material" />);
 

@@ -27,11 +27,7 @@ const inForm = (ui: React.ReactNode) => {
 
 describe('<DChoiceGroup ariaLabel="Main material" />', () => {
   describe('Rendering', () => {
-    /**
-     * The whole premise: it looks like buttons, so the test that matters is
-     * that it is NOT buttons. Radios bring the group semantics, the arrow-key
-     * movement and the form value for free.
-     */
+    /** They look like buttons, but they have to be radios. */
     it('should render radios, not buttons', () => {
       render(<DChoiceGroup options={MATERIALS} label="Main material" />);
 
@@ -163,10 +159,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
   });
 
   describe('Size', () => {
-    /**
-     * The regular size is the absence of a modifier, not a value you can ask
-     * for — there is no `md`, so there is no `.d-choice-group-md` either.
-     */
+    /** The regular size is the absence of a modifier: there is no `md`. */
     it('should carry no size modifier when none is given', () => {
       const { container } = render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} />);
       const classes = [...(container.querySelector('.d-choice-group')?.classList ?? [])];
@@ -180,11 +173,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       expect(container.querySelector('.d-choice-group')).toHaveClass(`d-choice-group-${size}`);
     });
 
-    /**
-     * jsdom reports no breakpoint variables, so `useResponsiveProp` resolves to
-     * `undefined` and the group falls back to the regular size rather than
-     * applying a modifier built out of it.
-     */
+    /** jsdom has no breakpoint variables, so the group falls back to the regular size. */
     it('should survive a responsive size with no breakpoints available', () => {
       const { container } = render(<DChoiceGroup ariaLabel="Main material" options={MATERIALS} size={{ xs: 'sm', lg: 'lg' }} />);
       const group = container.querySelector('.d-choice-group');
@@ -245,13 +234,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       expect(screen.getByRole('radio', { name: 'Synthetic' })).toBeChecked();
     });
 
-    /**
-     * A disabled option that is the chosen one still reads as chosen, and is
-     * not quietly dropped from the component's own state on mount.
-     *
-     * That is as far as it goes: it is not the submitted value, and in a radio
-     * group it does not survive another pick. See `and native submission`.
-     */
+    /** It still reads as chosen, although it is not submitted. */
     it('should keep a disabled option selected', () => {
       const onChange = jest.fn();
       render(
@@ -311,14 +294,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       expect(screen.getByRole('checkbox', { name: 'L' })).toBeChecked();
     });
 
-    /**
-     * What `disabled` costs on the wire, which is the part a reader cannot see.
-     *
-     * A disabled control is not a *successful* control, so the browser leaves
-     * it out of the form data — being the checked one changes nothing. The
-     * docs used to call a disabled selected option a locked value that is
-     * still submitted; it is neither, and these pin both halves.
-     */
+    /** The browser leaves a disabled control out of the form data, even when checked. */
     describe('and native submission', () => {
       const LOCKABLE = [
         { value: 'synthetic', label: 'Synthetic' },
@@ -358,8 +334,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
         expect(submitted(form)).toEqual([['material', 'wool']]);
       });
 
-      /* A checkbox is its own control, so it keeps the tick — and still does
-         not submit with it. */
+      /* A checkbox keeps its tick, and still does not submit it. */
       it('should keep a disabled box ticked and still not submit it', () => {
         const { form } = inForm(
           <DChoiceGroup
@@ -434,34 +409,21 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       screen.getAllByRole('radio').forEach((input) => expect(input).toBeRequired());
     });
 
-    /**
-     * `required` on each checkbox would demand that every box be ticked, which
-     * is never what a required group means.
-     */
+    /** `required` on each checkbox would demand all of them. */
     it('should not require every checkbox when multiple', () => {
       render(<DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} required />);
 
       screen.getAllByRole('checkbox').forEach((input) => expect(input).not.toBeRequired());
     });
 
-    /**
-     * ...but it must still be required. Without the group-level constraint an
-     * empty multi-select passes native validation and the form submits with
-     * nothing chosen, which is the combination silently doing nothing.
-     */
+    /** Without the group constraint, an empty multi-select would submit. */
     it('should block an empty required multi-select', () => {
       const { form } = inForm(<DChoiceGroup ariaLabel="Main material" multiple options={MATERIALS} required />);
 
       expect(form.checkValidity()).toBe(false);
     });
 
-    /**
-     * A disabled tick is not an answer.
-     *
-     * It is barred from constraint validation and left out of the form data,
-     * so counting it would let a required group submit with nothing the server
-     * will ever see — the group looks answered on screen and arrives empty.
-     */
+    /** A disabled tick is not submitted, so it cannot count as an answer. */
     it('should not let a disabled tick satisfy a required multi-select', () => {
       const { form } = inForm(
         <DChoiceGroup
@@ -533,12 +495,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       expect(form.checkValidity()).toBe(true);
     });
 
-    /**
-     * The constraint lives on one particular input, so anything that changes
-     * WHICH input that is has to be accounted for. These three transitions all
-     * end with the form in the wrong state if the effect only watches the
-     * selection.
-     */
+    /** The constraint lives on one input, and these changes move it to another. */
     describe('when the options change under it', () => {
       const PAIR = [
         { value: 'synthetic', label: 'Synthetic' },
@@ -561,16 +518,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
         expect(form.checkValidity()).toBe(false);
       });
 
-      /**
-       * Prepending an option hands the constraint to the newcomer while the
-       * previous holder stays rendered AND enabled — so if it keeps the error
-       * it was given, nothing can ever clear it and the form is blocked for
-       * good.
-       *
-       * The enabled part is what makes this the real test: a disabled control
-       * is barred from constraint validation, so a stale error on one would
-       * hide the bug rather than expose it.
-       */
+      /** An error left on the previous holder would block the form for good. */
       it('should not leave the error behind on the option it left', () => {
         const { form, rerender } = inForm(
           <DChoiceGroup ariaLabel="Main material" multiple required options={[PAIR[1]]} />,
@@ -591,10 +539,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
         expect(form.checkValidity()).toBe(true);
       });
 
-      /**
-       * A value that no longer matches any rendered option is not a selection.
-       * Counting it as one lets a group that looks empty submit.
-       */
+      /** A value with no rendered option is not a selection. */
       it('should block again when the chosen option is taken away', () => {
         const { form, rerender } = inForm(
           <DChoiceGroup
@@ -650,43 +595,14 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
     });
   });
 
-  /**
-   * A native form reset restores the inputs to the `defaultChecked` React
-   * wrote at mount, but fires no `change` — so without handling it the state
-   * and the DOM walk away from each other, quietly.
-   */
+  /** A native reset restores the inputs but fires no `change`. */
   describe('Form reset', () => {
-    /** The reset defers its work a microtask, so let it run. */
-    /*
-     * A whole task, not a microtask.
-     *
-     * The component defers its reset work with `setTimeout` because a
-     * microtask is not late enough on the path a reader takes — see the long
-     * note in the component. `await Promise.resolve()` here would flush only
-     * microtasks and leave that work pending, so every assertion below would
-     * read the pre-reset state.
-     */
+    /* A whole task: the component defers its work with `setTimeout`. */
     const settle = () => act(async () => {
       await new Promise((resolve) => { setTimeout(resolve, 0); });
     });
 
-    /**
-     * `form.reset()` runs the same event and the same restore algorithm as
-     * activating a reset button — but NOT in the same order, and the
-     * difference is exactly what hid a bug here.
-     *
-     * A user's click fires the event, empties the stack (so queued microtasks
-     * run) and only then restores the controls. `form.reset()` is called from
-     * script, so the stack stays busy and the restore happens first. Anything
-     * that depends on seeing restored inputs therefore looks fine from here
-     * and breaks in a browser.
-     *
-     * The raw `<button type="reset">` that would reproduce the real order is
-     * rejected by the lint config, and `fireEvent.click` on one would not
-     * reproduce it anyway: it dispatches from the test's own stack. The
-     * ordering is pinned by `restores the controls after the microtask`
-     * below instead.
-     */
+    /** Restores before queued microtasks run; a user click does it after. See the next test. */
     const withReset = (ui: React.ReactNode) => {
       const { container } = render(<form>{ui}</form>);
       return container.querySelector('form') as HTMLFormElement;
@@ -696,22 +612,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       .filter((input) => input.checked)
       .map((input) => input.value);
 
-    /**
-     * The ordering the bug lived in, reproduced by hand.
-     *
-     * `form.reset()` restores the controls before any queued microtask runs,
-     * so no test written against it can see this. A reader's click runs them
-     * the other way round, and the three steps below are that order:
-     *
-     *   1. the browser fires `reset`
-     *   2. the stack empties, so queued microtasks run
-     *   3. ONLY NOW are the controls restored
-     *
-     * Deferred by a microtask, the group's re-render happens at step 2 and
-     * step 3 paints over it: the controlled value is still `wool` while the
-     * DOM shows `cotton`, until something unrelated re-renders. Deferred by a
-     * task, the work lands after step 3 and the DOM is put back.
-     */
+    /** The order of a user click, by hand: event, microtasks, and only then the restore. */
     it('should survive a reset that restores the controls after the microtask', async () => {
       function Host() {
         const [value, setValue] = useState('cotton');
@@ -736,11 +637,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       form.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }));
       await act(async () => { await Promise.resolve(); });
 
-      /*
-       * 3: what the browser's restore algorithm does to each control. Not
-       * wrapped in `act`, which would flush React's pending work and let it
-       * put the DOM back inside this very step — the thing being measured.
-       */
+      /* 3: the restore. Outside `act`, which would let React fix the DOM in this same step. */
       container.querySelectorAll('input').forEach((input) => {
         // eslint-disable-next-line no-param-reassign
         input.checked = input.defaultChecked;
@@ -753,12 +650,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       expect(chosen()).toEqual(['wool']);
     });
 
-    /**
-     * The window the deferral opens. A task outlives the component easily —
-     * a reset that navigates away is the ordinary case — and this callback
-     * reaches the consumer's `onChange`, which has no business firing for a
-     * group that is gone.
-     */
+    /** A task can outlive the component, and it ends up calling `onChange`. */
     it('should say nothing when the group unmounts before the reset lands', async () => {
       const onChange = jest.fn();
       const form = withReset(
@@ -790,11 +682,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       expect(chosen()).toEqual(['wool']);
     });
 
-    /**
-     * The one that bites. The browser gets the DOM right on its own; it is
-     * the state left holding the old answer that puts it back on the next
-     * render, for any reason at all.
-     */
+    /** A state that kept the old answer would bring it back on the next render. */
     it('should still hold the reset value after an unrelated re-render', async () => {
       function Host() {
         const [, force] = useState(0);
@@ -848,11 +736,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       expect(chosen('checkbox')).toEqual(['wool']);
     });
 
-    /**
-     * The hole this leaves open: a required group emptied by a reset would go
-     * on counting a selection nothing shows, and the form would submit with
-     * nothing chosen.
-     */
+    /** A selection that is no longer shown must not satisfy `required`. */
     it('should block a required multi-select again after a reset empties it', async () => {
       const form = withReset(<DChoiceGroup ariaLabel="Main material" multiple required options={MATERIALS} />);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Cotton' }));
@@ -865,11 +749,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
       expect(form.checkValidity()).toBe(false);
     });
 
-    /**
-     * Controlled is the consumer's value, and a reset is not their decision to
-     * change it — but the browser has already moved the DOM, so the group has
-     * to write their value back over it.
-     */
+    /** The browser moved the DOM, so the group writes the controlled value back. */
     it('should keep a controlled value across a reset', async () => {
       function Controlled() {
         const [material, setMaterial] = useState('cotton');
@@ -912,14 +792,7 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
     });
   });
 
-  /**
-   * A group with no name is a `<fieldset>` with no `<legend>`: announced as a
-   * group, with nothing saying what it is a group of.
-   *
-   * `label` or `ariaLabel` is required by the type, so TypeScript stops this
-   * before it runs. The cast below is the point of the test — it stands in for
-   * the callers the type cannot reach, which is who the warning is for.
-   */
+  /** The cast stands in for the callers the type cannot reach. */
   describe('Accessible name', () => {
     const unnamed = (name: string) => (
       { options: MATERIALS, name } as unknown as DChoiceGroupProps
