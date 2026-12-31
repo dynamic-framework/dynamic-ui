@@ -539,6 +539,23 @@ describe('<DChoiceGroup ariaLabel="Main material" />', () => {
         expect(form.checkValidity()).toBe(true);
       });
 
+      it('should keep blocking when the options are reordered around the constraint', () => {
+        const group = (options: typeof MATERIALS) => (
+          <form data-testid="form">
+            <DChoiceGroup ariaLabel="Main material" multiple required options={options} />
+          </form>
+        );
+        const blocked = { value: 'silk', label: 'Silk', disabled: true };
+        const { rerender } = render(group([blocked, ...MATERIALS]));
+        const holder = screen.getByDisplayValue<HTMLInputElement>(MATERIALS[0].value);
+
+        rerender(group([...MATERIALS, blocked]));
+
+        expect(screen.getByDisplayValue(MATERIALS[0].value)).toBe(holder);
+        expect(holder.validity.customError).toBe(true);
+        expect(screen.getByTestId<HTMLFormElement>('form').checkValidity()).toBe(false);
+      });
+
       /** A value with no rendered option is not a selection. */
       it('should block again when the chosen option is taken away', () => {
         const { form, rerender } = inForm(

@@ -556,13 +556,23 @@ export const FormReset: Story = {
     controls: { disable: true },
     docs: {
       source: {
-        code: `function ResetDemo() {
+        code: `const MATERIALS = [
+  { value: 'linen', label: 'Linen' },
+  { value: 'cotton', label: 'Cotton' },
+];
+
+const SIZES = [
+  { value: 's', label: 'S' },
+  { value: 'm', label: 'M' },
+];
+
+function ResetDemo() {
   const [material, setMaterial] = useState('linen');
   const [locked, setLocked] = useState('cotton');
   const [sizes, setSizes] = useState<string[]>([]);
 
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={(event) => event.preventDefault()}>
       {/* Uncontrolled: a reset returns it to defaultValue and reports it. */}
       <DChoiceGroup
         label="Uncontrolled"
