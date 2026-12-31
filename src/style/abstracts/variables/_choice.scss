@@ -1,0 +1,38 @@
+// Choice group: maps the button tokens, so both controls move together with a theme.
+
+// scss-docs-start choice-variables
+$choice-padding-y: $btn-padding-y !default;
+$choice-padding-x: $btn-padding-x !default;
+$choice-gap: $spacer-2 !default;
+$choice-font-weight: $btn-font-weight !default;
+$choice-line-height: $btn-line-height !default;
+$choice-border-width: $btn-border-width !default;
+$choice-border-radius: $btn-border-radius !default;
+$choice-transition: $btn-transition !default;
+// `$btn-focus-width` is not defined yet at this point; this is the variable it defaults to.
+$choice-focus-width: $input-btn-focus-width !default;
+$choice-disabled-opacity: $btn-disabled-opacity !default;
+
+// The regular font size is read in `_d-choice-group.scss`: `$btn-font-size` is not defined yet.
+$choice-padding-y-sm: $btn-padding-y-sm !default;
+$choice-padding-x-sm: $btn-padding-x-sm !default;
+$choice-font-size-sm: $btn-font-size-sm !default;
+$choice-border-radius-sm: $btn-border-radius-sm !default;
+
+$choice-padding-y-lg: $btn-padding-y-lg !default;
+$choice-padding-x-lg: $btn-padding-x-lg !default;
+$choice-font-size-lg: $btn-lg-font-size !default;
+$choice-border-radius-lg: $btn-border-radius-lg !default;
+
+// Lowest step that clears 3:1 against the resting fill and 4.5:1 for white text; warning needs 700.
+// `success` and `danger` pass by little (4.53:1): measure again if their ramps change.
+$choice-selected-step: 500 !default;
+$choice-selected-step-warning: 700 !default;
+$choice-selected-color: var(--#{$prefix}white) !default;
+
+// The gap between options, and between the group's label and its options.
+$choice-group-gap: $spacer-2 !default;
+$choice-group-label-gap: $spacer-2 !default;
+$choice-group-label-font-weight: $font-weight-semibold !default;
+$choice-group-hint-font-size: $small-font-size !default;
+// scss-docs-end choice-variables

@@ -1,0 +1,199 @@
+// Radios or checkboxes painted as buttons: it borrows the button tokens, not its classes.
+
+.d-choice-group {
+  --#{$prefix}choice-group-gap: #{$choice-group-gap};
+  --#{$prefix}choice-group-label-gap: #{$choice-group-label-gap};
+  --#{$prefix}choice-group-label-font-weight: #{$choice-group-label-font-weight};
+  --#{$prefix}choice-group-hint-font-size: #{$choice-group-hint-font-size};
+
+  --#{$prefix}choice-padding-y: #{$choice-padding-y};
+  --#{$prefix}choice-padding-x: #{$choice-padding-x};
+  --#{$prefix}choice-gap: #{$choice-gap};
+
+  // Through `rfs`, as `.btn` does, so both sizes keep matching.
+  @include rfs($btn-font-size, --#{$prefix}choice-font-size);
+  --#{$prefix}choice-font-weight: #{$choice-font-weight};
+  --#{$prefix}choice-line-height: #{$choice-line-height};
+  --#{$prefix}choice-border-width: #{$choice-border-width};
+  --#{$prefix}choice-border-radius: #{$choice-border-radius};
+  --#{$prefix}choice-disabled-opacity: #{$choice-disabled-opacity};
+  --#{$prefix}choice-focus-width: #{$choice-focus-width};
+
+  // A reference and not a copy, so overriding the fill also moves the border.
+  --#{$prefix}choice-selected-border-color: var(--#{$prefix}choice-selected-bg);
+  --#{$prefix}choice-selected-hover-border-color: var(--#{$prefix}choice-selected-hover-bg);
+
+  // Resets what the browser gives a fieldset.
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+// Carried by the `<legend>`, which is what names the group for a screen reader.
+.d-choice-group-label {
+  display: block;
+  float: none; // a legend floats in some engines, which breaks the flow below
+  inline-size: auto;
+  padding: 0;
+  margin-block-end: var(--#{$prefix}choice-group-label-gap);
+  font-size: inherit;
+  font-weight: var(--#{$prefix}choice-group-label-font-weight);
+  line-height: inherit;
+}
+
+// `:where()` keeps it at zero specificity, so `optionsClassName` can replace the layout.
+:where(.d-choice-group-options) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--#{$prefix}choice-group-gap);
+}
+
+.d-choice-group-hint {
+  display: block;
+  margin-block-start: var(--#{$prefix}choice-group-label-gap);
+  font-size: var(--#{$prefix}choice-group-hint-font-size);
+  color: var(--#{$prefix}secondary-color);
+}
+
+// Clipped and not `display: none`, so it keeps the focus and stays in the accessibility tree.
+.d-choice-input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.d-choice {
+  // Anchors the clipped input to its own option.
+  position: relative;
+  display: inline-flex;
+  gap: var(--#{$prefix}choice-gap);
+  align-items: center;
+  justify-content: center;
+  padding: var(--#{$prefix}choice-padding-y) var(--#{$prefix}choice-padding-x);
+  font-weight: var(--#{$prefix}choice-font-weight);
+  line-height: var(--#{$prefix}choice-line-height);
+  color: var(--#{$prefix}choice-color);
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  background-color: var(--#{$prefix}choice-bg);
+  border: var(--#{$prefix}choice-border-width) solid var(--#{$prefix}choice-border-color);
+  border-radius: var(--#{$prefix}choice-border-radius);
+  @include font-size(var(--#{$prefix}choice-font-size));
+  @include transition($choice-transition);
+
+  // The icon follows the font size of the choice, as in a button.
+  .d-icon {
+    --#{$prefix}icon-size: var(--#{$prefix}icon-component-size, var(--#{$prefix}choice-font-size));
+  }
+}
+
+// The selected option has its own hover.
+.d-choice:hover:has(.d-choice-input:not(:checked):not(:disabled)) {
+  color: var(--#{$prefix}choice-hover-color);
+  background-color: var(--#{$prefix}choice-hover-bg);
+  border-color: var(--#{$prefix}choice-hover-border-color);
+}
+
+.d-choice:has(.d-choice-input:checked) {
+  color: var(--#{$prefix}choice-selected-color);
+  background-color: var(--#{$prefix}choice-selected-bg);
+  border-color: var(--#{$prefix}choice-selected-border-color);
+}
+
+.d-choice:hover:has(.d-choice-input:checked:not(:disabled)) {
+  color: var(--#{$prefix}choice-selected-hover-color);
+  background-color: var(--#{$prefix}choice-selected-hover-bg);
+  border-color: var(--#{$prefix}choice-selected-hover-border-color);
+}
+
+// The input has the focus and the label draws the ring, with the same formula as a button.
+.d-choice:has(.d-choice-input:focus-visible) {
+  outline: 0;
+  box-shadow: 0 0 0 var(--#{$prefix}choice-focus-width) rgba(var(--#{$prefix}choice-focus-shadow-rgb), .5);
+}
+
+.d-choice:has(.d-choice-input:disabled) {
+  cursor: default;
+  opacity: var(--#{$prefix}choice-disabled-opacity);
+}
+
+// Sizes. The regular one is the absence of a modifier.
+
+.d-choice-group-sm {
+  --#{$prefix}choice-padding-y: #{$choice-padding-y-sm};
+  --#{$prefix}choice-padding-x: #{$choice-padding-x-sm};
+  --#{$prefix}choice-border-radius: #{$choice-border-radius-sm};
+  @include rfs($choice-font-size-sm, --#{$prefix}choice-font-size);
+}
+
+.d-choice-group-lg {
+  --#{$prefix}choice-padding-y: #{$choice-padding-y-lg};
+  --#{$prefix}choice-padding-x: #{$choice-padding-x-lg};
+  --#{$prefix}choice-border-radius: #{$choice-border-radius-lg};
+  @include rfs($choice-font-size-lg, --#{$prefix}choice-font-size);
+}
+
+// Colours. Selected uses the scale: in `secondary` and `light` the solid variant equals the soft one.
+
+@each $color, $value in $theme-colors {
+  @if not map-has-key($theme-colors-extra, $color) {
+    $step: if($color == "warning", $choice-selected-step-warning, $choice-selected-step);
+
+    .d-choice-group-#{$color} {
+      --#{$prefix}choice-color: var(--#{$prefix}btn-soft-#{$color}-color);
+      --#{$prefix}choice-bg: var(--#{$prefix}btn-soft-#{$color}-bg);
+      --#{$prefix}choice-border-color: var(--#{$prefix}btn-soft-#{$color}-border-color);
+
+      --#{$prefix}choice-hover-color: var(--#{$prefix}btn-soft-#{$color}-hover-color);
+      --#{$prefix}choice-hover-bg: var(--#{$prefix}btn-soft-#{$color}-hover-bg);
+      --#{$prefix}choice-hover-border-color: var(--#{$prefix}btn-soft-#{$color}-hover-border-color);
+
+      // Fills only; borders follow the base rule. `light` and `dark` have no scale and fall back to grey.
+      --#{$prefix}choice-selected-color: #{$choice-selected-color};
+      --#{$prefix}choice-selected-bg: var(--#{$prefix}#{$color}-#{$step}, var(--#{$prefix}gray-#{$step}));
+
+      --#{$prefix}choice-selected-hover-color: #{$choice-selected-color};
+      --#{$prefix}choice-selected-hover-bg: var(--#{$prefix}#{$color}-#{$step + 100}, var(--#{$prefix}gray-#{$step + 100}));
+
+      --#{$prefix}choice-focus-shadow-rgb: var(--#{$prefix}btn-#{$color}-focus-shadow-rgb);
+    }
+  }
+}
+
+// Invalid. The options keep their fill, so the selection stays visible.
+
+.d-choice-group[data-invalid] {
+  --#{$prefix}choice-border-color: #{$form-feedback-invalid-color};
+  --#{$prefix}choice-hover-border-color: #{$form-feedback-invalid-color};
+}
+
+.d-choice-group[data-invalid] .d-choice-group-hint {
+  color: #{$form-feedback-invalid-color};
+}
+
+// Forced colors drops `box-shadow` and paints both states the same: a mark and an outline replace them.
+
+@media (forced-colors: active) {
+  // The `/ ""` keeps the mark out of the accessible name.
+  .d-choice:has(.d-choice-input:checked)::before {
+    font-weight: 700;
+    content: "✓" / "";
+  }
+
+  // The ring falls on the page background, so `currentColor` could be invisible.
+  .d-choice:has(.d-choice-input:focus-visible) {
+    outline: 2px solid canvastext;
+    outline-offset: 2px;
+  }
+
+  .d-choice:has(.d-choice-input:disabled) {
+    color: graytext;
+    border-color: graytext;
+  }
+}
