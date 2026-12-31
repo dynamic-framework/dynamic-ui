@@ -79,6 +79,7 @@ export default function DInputPin(
     placeholder,
     type = 'text',
     disabled = false,
+    readOnly = false,
     loading = false,
     secret = false,
     characters = 4,
@@ -116,19 +117,31 @@ export default function DInputPin(
     handleOTPChange(activeInput);
   }, [activeInput, handleOTPChange]);
 
+  // `readOnly` needs a guard in every handler, not just the attribute on the
+  // inputs: the attribute stops the browser from editing the field, but these
+  // handlers write the value in state themselves. Backspace and plain focus
+  // would go on clearing a character that the user cannot type back.
   const handlePaste = useCallback((event: ClipboardEvent<HTMLInputElement>) => {
+    if (readOnly) {
+      return;
+    }
+
     event.preventDefault();
     const pastedData = event.clipboardData.getData('text/plain');
     const cleanData = isInputNum ? pastedData.replace(/[^0-9]/gmi, '') : pastedData;
     const newInput = Array.from<string>({ length: characters }).map((_, index) => cleanData[index] || '');
     setActiveInput(newInput);
     event.currentTarget.blur();
-  }, [characters, isInputNum]);
+  }, [characters, isInputNum, readOnly]);
 
   const nextInput = useCallback((
     event: FormEvent<HTMLInputElement>,
     index: number,
   ) => {
+    if (readOnly) {
+      return;
+    }
+
     const regex = new RegExp(pattern);
     const input = event.currentTarget;
     if (!regex.test(input.value)) {
@@ -147,12 +160,16 @@ export default function DInputPin(
         input.blur();
       }
     }
-  }, [pattern]);
+  }, [pattern, readOnly]);
 
   const prevInput = useCallback((
     { key, currentTarget }: KeyboardEvent<HTMLInputElement>,
     index: number,
   ) => {
+    if (readOnly) {
+      return;
+    }
+
     if (key === 'Backspace') {
       const { value } = currentTarget;
       setActiveInput((prev) => {
@@ -167,17 +184,21 @@ export default function DInputPin(
         currentTarget.focus();
       }
     }
-  }, []);
+  }, [readOnly]);
 
   const focusInput = useCallback((
     index: number,
   ) => {
+    if (readOnly) {
+      return;
+    }
+
     setActiveInput((prev) => {
       const newVal = [...prev];
       newVal[index] = '';
       return newVal;
     });
-  }, []);
+  }, [readOnly]);
 
   const wheelInput = useCallback((event: WheelEvent<HTMLInputElement>) => {
     event.currentTarget.blur();
@@ -224,6 +245,7 @@ export default function DInputPin(
             autoComplete="off"
             placeholder={placeholder}
             disabled={disabled}
+            readOnly={readOnly}
             required
             // eslint-disable-next-line react/no-array-index-key
             key={index}

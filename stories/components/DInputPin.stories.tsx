@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Meta, StoryObj } from '@storybook/react-vite';
 
-import { DInputPin } from '../../src';
+import { DButton, DInputPin } from '../../src';
 import { PREFIX_BS } from '../../src/components/config';
 
 const meta = {
@@ -104,6 +105,7 @@ same page never share an id and each label activates its own first character.
     readOnly: {
       control: 'boolean',
       type: 'boolean',
+      description: 'Locks the characters already entered: the fields keep their value and their focus, but typing, deleting and pasting do nothing.',
       table: {
         defaultValue: { summary: 'false' },
         category: 'Behavior',
@@ -196,6 +198,34 @@ export const WithoutLabel: Story = {
     secret: false,
     invalid: false,
     valid: false,
+  },
+};
+
+export const ReadOnly: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'With `readOnly` the characters already entered stay as they are: the fields keep receiving focus, so the code can still be read with the keyboard, but typing, deleting and pasting do nothing. Type a code and lock it to see it.',
+      },
+    },
+  },
+  render: function Render(args) {
+    const [readOnly, setReadOnly] = useState(false);
+    return (
+      <div className="d-flex flex-column align-items-start gap-4">
+        <DInputPin {...args} readOnly={readOnly} />
+        <DButton
+          text={readOnly ? 'Unlock' : 'Lock'}
+          onClick={() => setReadOnly((prev) => !prev)}
+        />
+      </div>
+    );
+  },
+  args: {
+    id: 'readOnlyPin',
+    label: 'Label',
+    characters: 4,
+    type: 'text',
   },
 };
 
