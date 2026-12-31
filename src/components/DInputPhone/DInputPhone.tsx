@@ -136,7 +136,6 @@ function DInputPhone(
 
   const ariaDescribedby = useMemo(() => (
     [
-      (invalid || valid) && !iconEnd && !loading && `${id}State`,
       (iconEnd && !loading) && `${id}End`,
       loading && `${id}Loading`,
       !!inputEnd && `${id}InputEnd`,
@@ -146,8 +145,6 @@ function DInputPhone(
       .join(' ')
   ), [
     id,
-    invalid,
-    valid,
     iconEnd,
     loading,
     inputEnd,
