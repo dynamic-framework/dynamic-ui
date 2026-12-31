@@ -195,6 +195,38 @@ describe('inertBackground', () => {
     });
   });
 
+  // A mount point rendered with the page looks like any other element until
+  // its provider mounts, which can happen with a panel of another one open.
+  describe('with a portal node that was marked before its provider mounted', () => {
+    it('gives the node back, and keeps the rest of the page out', () => {
+      const { page, portal } = buildBody();
+      const late = document.body.appendChild(document.createElement('div'));
+      requestInertBackground(FIRST, 1, portal);
+      expect(late).toHaveAttribute('inert');
+
+      requestInertBackground(SECOND, 1, late);
+      requestInertBackground(FIRST, 1, portal);
+
+      expect(late).not.toHaveAttribute('inert');
+      expect(page).toHaveAttribute('inert');
+    });
+
+    it('marks what is beside the node when it sits inside the page', () => {
+      const { page, portal } = buildBody();
+      const late = page.appendChild(document.createElement('div'));
+      const trigger = document.getElementById('trigger');
+      requestInertBackground(FIRST, 1, portal);
+
+      requestInertBackground(SECOND, 1, late);
+      expect(late.closest('[inert]')).toBeNull();
+      expect(trigger).toHaveAttribute('inert');
+
+      requestInertBackground(FIRST, 0, portal);
+      requestInertBackground(SECOND, 0, late);
+      expect(document.querySelectorAll('[inert], [data-d-inert-page]')).toHaveLength(0);
+    });
+  });
+
   // #1426 — the state lives in the DOM so that separate copies of the library
   // see each other: a `portalName` has a default value and each micro
   // frontend mounts its own provider, often from its own copy.

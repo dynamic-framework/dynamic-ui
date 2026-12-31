@@ -66,7 +66,10 @@ function markedPanels(owner: string): HTMLElement[] {
  * reach. One that already holds content when the panel opens is content of the
  * page, and goes out of the tree with the rest of it.
  */
-function collectBackground(portalNode: Element | null): HTMLElement[] {
+function collectBackground(
+  portalNode: Element | null,
+  root: Element = document.body,
+): HTMLElement[] {
   function collect(parent: Element): HTMLElement[] {
     return Array.from(parent.children).flatMap((child) => {
       if (
@@ -85,14 +88,21 @@ function collectBackground(portalNode: Element | null): HTMLElement[] {
     });
   }
 
-  return collect(document.body);
+  return collect(root);
+}
+
+function claim(element: HTMLElement): void {
+  element.setAttribute('inert', '');
+  element.setAttribute(PAGE_ATTRIBUTE, '');
+}
+
+function unclaim(element: HTMLElement): void {
+  element.removeAttribute('inert');
+  element.removeAttribute(PAGE_ATTRIBUTE);
 }
 
 function release(): void {
-  markedPage().forEach((element) => {
-    element.removeAttribute('inert');
-    element.removeAttribute(PAGE_ATTRIBUTE);
-  });
+  markedPage().forEach(unclaim);
 }
 
 /**
@@ -103,15 +113,23 @@ function release(): void {
 function apply(portalNode: Element | null): void {
   const current = markedPage();
   if (current.length === 0) {
-    collectBackground(portalNode).forEach((element) => {
-      element.setAttribute('inert', '');
-      element.setAttribute(PAGE_ATTRIBUTE, '');
-    });
+    collectBackground(portalNode).forEach(claim);
     return;
   }
   // Marked again and not taken for granted: `allowFocusWithin` lifts the
   // attribute to hand the focus back without giving up the claim.
-  current.forEach((element) => element.setAttribute('inert', ''));
+  current.forEach((element) => {
+    if (!portalNode || !element.contains(portalNode)) {
+      element.setAttribute('inert', '');
+      return;
+    }
+    // A provider mounted after the page was marked can bring a node that was
+    // already in it: only what is beside that node stays marked.
+    unclaim(element);
+    if (element !== portalNode) {
+      collectBackground(portalNode, element).forEach(claim);
+    }
+  });
 }
 
 /**
