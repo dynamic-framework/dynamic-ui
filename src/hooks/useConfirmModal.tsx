@@ -73,6 +73,18 @@ export default function useConfirmModal(
     });
   }, [store, config]);
 
+  /**
+   * The dismissal path: a click outside is not a decision, so it is ignored
+   * while the confirmation is running. Cancel and the close button keep going
+   * through `close`.
+   */
+  const dismiss = useCallback(() => {
+    if (isConfirmingRef.current) {
+      return;
+    }
+    close();
+  }, [close]);
+
   const open = useCallback(() => {
     const handleConfirmAction = async () => {
       if (!isOpenRef.current || isConfirmingRef.current) {
@@ -107,8 +119,9 @@ export default function useConfirmModal(
       sequence: sequenceRef.current,
       onConfirmAction: handleConfirmAction,
       onCloseAction: close,
+      onDismissAction: dismiss,
     });
-  }, [store, config, close]);
+  }, [store, config, close, dismiss]);
 
   return { open };
 }

@@ -20,6 +20,22 @@ function Wrapper({ children }: PropsWithChildren) {
   );
 }
 
+/** The same wrapper with the dismissal by clicking outside turned on. */
+function DismissableWrapper({ children }: PropsWithChildren) {
+  return (
+    <DContextProvider>
+      {children}
+      <DConfirmModalContainer nodeId="d-portal" staticBackdrop={false} />
+    </DContextProvider>
+  );
+}
+
+const backdrop = () => {
+  const element = document.querySelector('.backdrop');
+  if (!element) throw new Error('The confirm modal has no backdrop');
+  return element as HTMLElement;
+};
+
 describe('useConfirmModal', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
@@ -246,5 +262,105 @@ describe('useConfirmModal', () => {
     // Should only have one modal visible, not two
     const modals = screen.getAllByText('Delete Item');
     expect(modals).toHaveLength(1);
+  });
+  describe('dismissal by clicking outside', () => {
+    it('should close once and emit onClose a single time', async () => {
+      const user = userEvent.setup();
+      const onConfirm = jest.fn();
+      const onClose = jest.fn();
+      const { result } = renderHook(() => useConfirmModal({
+        title: 'Archive',
+        onConfirm,
+        onClose,
+      }), { wrapper: DismissableWrapper });
+
+      act(() => {
+        result.current.open();
+      });
+
+      await user.click(backdrop());
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+
+      // The dialog is on its way out and the wrapper is already
+      // `pointer-events: none`, which `fireEvent` ignores: what keeps the
+      // second click from closing again is the guard in `close`, not the CSS.
+      fireEvent.click(backdrop());
+      await act(async () => {});
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onConfirm).not.toHaveBeenCalled();
+    });
+
+    it('should leave the dialog alone while onConfirm is in flight', async () => {
+      const user = userEvent.setup();
+      let settle = () => {};
+      const onConfirm = jest.fn(() => new Promise<void>((resolve) => {
+        settle = resolve;
+      }));
+      const onClose = jest.fn();
+      const { result } = renderHook(() => useConfirmModal({
+        title: 'Archive',
+        onConfirm,
+        onClose,
+      }), { wrapper: DismissableWrapper });
+
+      act(() => {
+        result.current.open();
+      });
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+
+      // A stray click cannot tear down a confirmation that is already running.
+      await user.click(backdrop());
+
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+      await act(async () => {
+        settle();
+        await Promise.resolve();
+      });
+    });
+
+    it('should keep the dialog open on a click outside without the prop', async () => {
+      const user = userEvent.setup();
+      const onConfirm = jest.fn();
+      const onClose = jest.fn();
+      const { result } = renderHook(() => useConfirmModal({
+        title: 'Archive',
+        onConfirm,
+        onClose,
+      }), { wrapper: Wrapper });
+
+      act(() => {
+        result.current.open();
+      });
+
+      await user.click(backdrop());
+
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('should let the configuration of the hook win over the container', async () => {
+      const user = userEvent.setup();
+      const onConfirm = jest.fn();
+      const onClose = jest.fn();
+      const { result } = renderHook(() => useConfirmModal({
+        title: 'Archive',
+        staticBackdrop: false,
+        onConfirm,
+        onClose,
+      }), { wrapper: Wrapper });
+
+      act(() => {
+        result.current.open();
+      });
+
+      await user.click(backdrop());
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    });
   });
 });

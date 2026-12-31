@@ -64,6 +64,65 @@ function SimpleConfirmContent() {
   );
 }
 
+function DismissOnOutsideClickContent() {
+  const [result, setResult] = useState<string>('');
+
+  const dismissable = useConfirmModal({
+    title: 'Archive conversation',
+    message: 'Click outside this dialog and it closes, like a DModal with staticBackdrop={false}.',
+    confirmLabel: 'Archive',
+    staticBackdrop: false,
+    onConfirm: () => setResult('Conversation archived'),
+    onClose: () => setResult('Dismissed without archiving'),
+  });
+
+  const strict = useConfirmModal({
+    title: 'Delete account',
+    message: 'Click outside and nothing happens: this one asks for a decision.',
+    confirmLabel: 'Delete',
+    confirmColor: 'danger',
+    critical: { code: 'DELETE ACCOUNT' },
+    onConfirm: () => setResult('Account deleted'),
+    onClose: () => setResult('Deletion cancelled'),
+  });
+
+  return (
+    <div className="text-center d-flex flex-column gap-3">
+      <DButton text="Archive (dismissable)" onClick={dismissable.open} />
+      <DButton text="Delete account (static)" color="danger" onClick={strict.open} />
+      {result && <p className="alert alert-info mb-0">{result}</p>}
+    </div>
+  );
+}
+
+/**
+ * A click outside leaves the dialog open, which is what a confirmation asks
+ * for. `staticBackdrop={false}` turns the dismissal on — on the container for
+ * the whole application, or on a single `useConfirmModal`, as here.
+ */
+export const DismissOnOutsideClick: Story = {
+  render: () => <DismissOnOutsideClickContent />,
+  parameters: {
+    docs: {
+      source: {
+        code: `// every confirmation of the application closes on a click outside
+<DConfirmModalContainer nodeId="d-portal" staticBackdrop={false} />
+
+function DismissOnOutsideClickContent() {
+  // ...and this one overrides it, in either direction
+  const dismissable = useConfirmModal({
+    title: 'Archive conversation',
+    staticBackdrop: false,
+    onConfirm: () => archive(),
+  });
+
+  return <DButton text="Archive" onClick={dismissable.open} />;
+}`,
+      },
+    },
+  },
+};
+
 /**
  * Simple confirmation modal example.
  * Shows how to use `useConfirmModal` for basic confirmations.
