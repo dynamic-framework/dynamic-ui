@@ -130,4 +130,41 @@ describe('<DModal /> a11y', () => {
       expect.arrayContaining(['duplicate-id-aria', 'aria-dialog-name']),
     );
   });
+
+  // #1416 — los casos sin ids puestos a mano: el header se adjudica el id del
+  // título solo, y sin título el nombre tiene que venir de `ariaLabel`.
+  it('should have no violations without header, named with ariaLabel', async () => {
+    const { container } = render(
+      <DModal name="myDialog" ariaLabel="My dialog">
+        <DModal.Body>Test Body</DModal.Body>
+      </DModal>,
+    );
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  it('should have no violations with a header title and no ids of our own', async () => {
+    const { container } = render(
+      <DModal name="myDialog">
+        <DModal.Header>Test Header</DModal.Header>
+        <DModal.Body>Test Body</DModal.Body>
+      </DModal>,
+    );
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  it('should have no violations with a header that only closes, named with ariaLabel', async () => {
+    const { container } = render(
+      <DModal name="myDialog" ariaLabel="My dialog">
+        <DModal.Header showCloseButton onClose={jest.fn()} />
+        <DModal.Body>Test Body</DModal.Body>
+      </DModal>,
+    );
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
 });

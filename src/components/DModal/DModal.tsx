@@ -1,8 +1,10 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import classNames from 'classnames';
 import { motion, type Transition } from 'framer-motion';
@@ -13,6 +15,8 @@ import { PREFIX_BS } from '../config';
 import DPortalStack from '../../contexts/portal/DPortalStack';
 import { registerPortalStack } from '../../contexts/portal/portalStackRegistry';
 import getKeyboardFocusableElements from '../../utils/getKeyboardFocusableElements';
+import givesAccessibleName, { NAMING_ATTRIBUTES } from '../../utils/givesAccessibleName';
+import warnUnnamedDialog from '../../utils/warnUnnamedDialog';
 import DModalHeader from './components/DModalHeader';
 import DModalLabelContext from './components/DModalLabelContext';
 import DModalBody from './components/DModalBody';
@@ -35,10 +39,10 @@ type Props = BaseProps & PropsWithChildren<{
    */
   ariaLabel?: string;
   /**
-   * Id of the element that names the dialog, for a title that does not live
-   * inside `DModal.Header` — hidden in the body, for instance. Without it the
-   * dialog looks for `${name}Label` in the header, which only works for a
-   * title rendered there. `ariaLabel` takes precedence over this.
+   * Id of the element that names the dialog, for a title that lives outside
+   * `DModal.Header` and does not carry the id the dialog looks for. Without
+   * it the dialog takes any element of its own with the id `${name}Label`,
+   * whenever it appears. `ariaLabel` takes precedence over this.
    */
   ariaLabelledby?: string;
 }>;
@@ -76,9 +80,24 @@ function DModal(
   // el navegador resolvería con el del header, que puede estar vacío.
   const headerOwnsLabel = !ariaLabel && !ariaLabelledby;
 
+  // El diálogo solo declara `aria-labelledby` si hay de verdad un título con
+  // ese id: un atributo colgado —sin header— o apuntando a un contenedor vacío
+  // —un header que solo cierra— no nombra nada, y se anuncia igual que no
+  // declarar nada.
+  //
+  // Se mira el DOM y no los hijos, porque el título puede estar en el header,
+  // que se adjudica el id solo, o donde el consumidor lo ponga con ese id —el
+  // cuerpo de un diálogo sin header—; y porque unos hijos que renderizan nada
+  // dejarían un contenedor vacío que desde fuera parece un título.
+  const [hasTitle, setHasTitle] = useState(false);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const findTitle = useCallback(() => Array
+    .from(dialogRef.current?.querySelectorAll('[id]') ?? [])
+    .find((element) => element.id === labelId), [labelId]);
+
   // Foco inicial: el contenedor recibe el foco al montar, salvo que ya esté
   // dentro (un hijo con autoFocus).
-  const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.contains(document.activeElement)) {
@@ -86,7 +105,46 @@ function DModal(
     }
   }, []);
 
-  const labelledBy = ariaLabel ? undefined : (ariaLabelledby || labelId);
+  // Se vigila el subárbol en vez de mirar solo cuando el diálogo renderiza: el
+  // título puede aparecer, cambiar o irse sin que eso pase —un hijo del header
+  // que carga el suyo de una consulta—, y entonces el diálogo se quedaría sin
+  // nombre con el título delante.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return undefined;
+    }
+    const update = () => setHasTitle(headerOwnsLabel && givesAccessibleName(findTitle()));
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(dialog, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      // Nombrar no es solo poner texto: también lo hacen estos atributos.
+      attributeFilter: ['id', ...NAMING_ATTRIBUTES],
+    });
+    return () => observer.disconnect();
+  }, [headerOwnsLabel, findTitle]);
+
+  // Un `aria-labelledby` colgado —sin header, o con un header que solo trae el
+  // botón de cerrar— no nombra nada: el lector anuncia «diálogo» a secas, igual
+  // que sin el atributo, y encima nada lo delata. Mejor no declararlo y avisar.
+  const labelledBy = ariaLabel
+    ? undefined
+    : (ariaLabelledby || (hasTitle ? labelId : undefined));
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production'
+      && !ariaLabel && !ariaLabelledby && !givesAccessibleName(findTitle())) {
+      warnUnnamedDialog('DModal', name);
+    }
+    // Solo al montar: un título que llegue después no cambia que el diálogo
+    // abrió sin nombre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Con el foco en el contenedor, Shift+Tab iría a lo que hay antes del
   // diálogo: el bucle de Tab de DPortalContext solo actúa desde el primer y el
   // último enfocable. Tab desde el contenedor ya va al primero. Sin

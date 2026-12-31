@@ -12,6 +12,7 @@ import DIcon from '../../DIcon';
 
 import type { BaseProps, FamilyIconProps } from '../../interface';
 import { useDContext } from '../../../contexts';
+import hasLabelContent from '../../../utils/hasLabelContent';
 import DModalLabelContext from './DModalLabelContext';
 
 type Props =
@@ -57,21 +58,31 @@ export default function DModalHeader(
   } = useDContext();
   const icon = useMemo(() => iconProp || xLg, [iconProp, xLg]);
 
-  // El contenedor de children toma el id del título salvo que el consumidor ya
-  // lo haya puesto en un descendiente; así no hay ids duplicados. El observer
-  // cubre los títulos que añaden o quitan ese id por su propio estado.
+  // Un header sin título —el que solo trae el botón de cerrar— no se adjudica
+  // el id: dejaría un contenedor vacío con el id del título, y el diálogo
+  // acabaría apuntando su `aria-labelledby` a algo que no nombra nada.
   const labelId = useContext(DModalLabelContext);
+  const hasTitle = hasLabelContent(children);
+
+  // El contenedor de children toma el id del título salvo que el consumidor ya
+  // lo haya puesto en un descendiente; así no hay ids duplicados. Se decide en
+  // el render y no en un efecto: un header que pasa de vacío a tener título
+  // tiene que llevar el id en ese mismo commit, que es cuando DModal mira
+  // el DOM para saber si tiene nombre. El efecto solo averigua lo que el render
+  // no puede, si el id ya está en un descendiente, y el observer cubre a los
+  // que lo ponen o lo quitan por su cuenta.
   const titleRef = useRef<HTMLDivElement>(null);
-  const [labelOnWrapper, setLabelOnWrapper] = useState(false);
+  const [descendantOwnsLabel, setDescendantOwnsLabel] = useState(false);
+  const labelOnWrapper = hasTitle && !descendantOwnsLabel;
   useLayoutEffect(() => {
     const title = titleRef.current;
-    if (!labelId || !title) {
-      setLabelOnWrapper(false);
+    if (!labelId || !hasTitle || !title) {
+      setDescendantOwnsLabel(false);
       return undefined;
     }
     const update = () => {
       const descendants = Array.from(title.querySelectorAll('[id]'));
-      setLabelOnWrapper(!descendants.some((element) => element.id === labelId));
+      setDescendantOwnsLabel(descendants.some((element) => element.id === labelId));
     };
     update();
     const observer = new MutationObserver(update);
@@ -82,7 +93,7 @@ export default function DModalHeader(
       attributeFilter: ['id'],
     });
     return () => observer.disconnect();
-  }, [labelId]);
+  }, [labelId, hasTitle]);
 
   return (
     <>

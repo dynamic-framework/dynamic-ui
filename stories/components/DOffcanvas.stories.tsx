@@ -40,6 +40,20 @@ const meta = {
       type: { name: 'string', required: true },
       table: { category: 'HTML Attributes' },
     },
+    ariaLabel: {
+      control: 'text',
+      type: 'string',
+      description: 'Accessible name of the dialog, for when it has no visible title. '
+        + 'It takes precedence over `ariaLabelledby`.',
+      table: { category: 'Accessibility' },
+    },
+    ariaLabelledby: {
+      control: 'text',
+      type: 'string',
+      description: 'Id of the element that names the dialog, for a title that does not live '
+        + 'inside the header.',
+      table: { category: 'Accessibility' },
+    },
     staticBackdrop: {
       control: 'boolean',
       type: 'boolean',
@@ -391,6 +405,13 @@ export const ActionsPlacementEnd: Story = {
 };
 
 export const WithoutHeader: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'The header only carries the close button, so there is no title to take the name from and the dialog is named with `ariaLabel`. Leaving both out names it nothing: a screen reader announces just "dialog", and outside production builds the component says so in the console. See *Without Header Titled In Body* for the other way of naming it.',
+      },
+    },
+  },
   decorators: [
     (Story) => (
       <div style={{ height: '400px' }} className="position-relative">
@@ -416,6 +437,50 @@ export const WithoutHeader: Story = {
   ),
   args: {
     name: 'exampleOffcanvas',
+    // Sin título dentro del header, el nombre del diálogo tiene que venir de aquí.
+    ariaLabel: 'Example offcanvas',
+    staticBackdrop: false,
+    scrollable: false,
+    openFrom: 'end',
+  },
+};
+
+export const WithoutHeaderTitledInBody: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'The title lives in the body instead of the header: give it an id and point `ariaLabelledby` at it. It is the same name a title inside `DOffcanvas.Header` would give, written by hand, so the dialog that needs no header is still announced by its title.',
+      },
+    },
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ height: '400px' }} className="position-relative">
+        <Story />
+      </div>
+    ),
+  ],
+  render: (args) => (
+    <DOffcanvas {...args}>
+      <DOffcanvas.Header showCloseButton />
+      <DOffcanvas.Body>
+        <h2 id="exampleOffcanvasTitle" className="h5">Offcanvas title</h2>
+        <p>Offcanvas body</p>
+      </DOffcanvas.Body>
+      <DOffcanvas.Footer>
+        <DButton
+          text="cancel"
+          color="secondary"
+          variant="outline"
+        />
+        <DButton text="ok" />
+      </DOffcanvas.Footer>
+    </DOffcanvas>
+  ),
+  args: {
+    name: 'exampleOffcanvas',
+    // El título vive en el cuerpo: el diálogo lo toma por su id.
+    ariaLabelledby: 'exampleOffcanvasTitle',
     staticBackdrop: false,
     scrollable: false,
     openFrom: 'end',

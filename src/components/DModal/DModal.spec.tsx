@@ -1,6 +1,6 @@
 /// <reference types="@testing-library/jest-dom" />
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   act,
   render,
@@ -609,6 +609,310 @@ describe('<DModal />', () => {
         await expect(user.tab({ shift: true })).resolves.toBeUndefined();
         expect(dialog).toHaveFocus();
       });
+    });
+  });
+
+  // #1416 — el diálogo declaraba `aria-labelledby` siempre: sin header ese id
+  // no existía y con un header sin título apuntaba a un contenedor vacío, así
+  // que el lector anunciaba un diálogo sin nombre.
+  describe('nombre accesible', () => {
+    const dialog = () => screen.getByRole('dialog');
+
+    it('no declara aria-labelledby sin header', () => {
+      render(
+        <DModal name="myDialog">
+          <DModal.Body>Cuerpo</DModal.Body>
+        </DModal>,
+      );
+
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+      expect(dialog()).not.toHaveAttribute('aria-label');
+    });
+
+    it('no declara aria-labelledby con un header que solo cierra', () => {
+      render(
+        <DModal name="myDialog">
+          <DModal.Header showCloseButton onClose={jest.fn()} />
+          <DModal.Body>Cuerpo</DModal.Body>
+        </DModal>,
+      );
+
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+    });
+
+    it('nombra el diálogo con el título del header, sin ids a mano', () => {
+      render(
+        <DModal name="myDialog">
+          <DModal.Header>Mi título</DModal.Header>
+          <DModal.Body>Cuerpo</DModal.Body>
+        </DModal>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+      expect(dialog()).toHaveAccessibleName('Mi título');
+    });
+
+    it('vuelve a quedar sin aria-labelledby si el título desaparece', async () => {
+      const { rerender } = render(
+        <DModal name="myDialog">
+          <DModal.Header>Mi título</DModal.Header>
+        </DModal>,
+      );
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+
+      rerender(
+        <DModal name="myDialog">
+          <DModal.Header showCloseButton onClose={jest.fn()} />
+        </DModal>,
+      );
+
+      // El título que se va lo ve el observer, no el render.
+      await waitFor(() => expect(dialog()).not.toHaveAttribute('aria-labelledby'));
+    });
+
+    it('nombra el diálogo con un título en el cuerpo, sin header', () => {
+      // Un consumidor que no quiere header pone el id donde le convenga: el
+      // diálogo toma ese título igual, que es como funcionaba antes de #1416.
+      render(
+        <DModal name="myDialog">
+          <DModal.Body>
+            <h2 id="myDialogLabel">Título en el cuerpo</h2>
+          </DModal.Body>
+        </DModal>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+      expect(dialog()).toHaveAccessibleName('Título en el cuerpo');
+    });
+
+    it('toma el título que llega después de abrir', async () => {
+      function LateTitle() {
+        const [ready, setReady] = useState(false);
+        useEffect(() => { setReady(true); }, []);
+        return (
+          <DModal name="myDialog">
+            <DModal.Body>
+              {ready && <h2 id="myDialogLabel">Título tardío</h2>}
+            </DModal.Body>
+          </DModal>
+        );
+      }
+      render(<LateTitle />);
+
+      await waitFor(() => expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel'));
+      expect(dialog()).toHaveAccessibleName('Título tardío');
+    });
+
+    // Un título puede nombrar sin texto: su propio `aria-label`, o el `alt` de
+    // la imagen que lo compone. Mirar solo el texto lo daría por vacío.
+    it('toma un título que nombra con aria-label, sin texto', () => {
+      render(
+        <DModal name="myDialog">
+          <DModal.Body>
+            {/* Sin texto a propósito: el nombre lo da su aria-label. */}
+            {/* eslint-disable-next-line jsx-a11y/heading-has-content */}
+            <h2 id="myDialogLabel" aria-label="Ajustes" />
+          </DModal.Body>
+        </DModal>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+      expect(dialog()).toHaveAccessibleName('Ajustes');
+    });
+
+    it('toma un título compuesto por una imagen con alt', () => {
+      render(
+        <DModal name="myDialog">
+          <DModal.Body>
+            <span id="myDialogLabel"><img src="/logo.svg" alt="Ajustes" /></span>
+          </DModal.Body>
+        </DModal>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+    });
+
+    // `hasLabelContent` da por bueno cualquier elemento, también uno que
+    // renderiza nada: el header se adjudicaría el id sobre un contenedor vacío.
+    it('no declara aria-labelledby con un título que renderiza nada', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      function EmptyTitle() {
+        return null;
+      }
+
+      render(
+        <DModal name="emptyTitleDialog">
+          <DModal.Header><EmptyTitle /></DModal.Header>
+          <DModal.Body>Cuerpo</DModal.Body>
+        </DModal>,
+      );
+
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('has no accessible name'));
+      warn.mockRestore();
+    });
+
+    it('deja de declararlo si el título del header se vacía', async () => {
+      function ShrinkingTitle() {
+        const [titled, setTitled] = useState(true);
+        return (
+          <>
+            <button type="button" onClick={() => setTitled(false)}>Vaciar</button>
+            <DModal name="myDialog">
+              <DModal.Header>{titled ? 'Mi título' : null}</DModal.Header>
+            </DModal>
+          </>
+        );
+      }
+      render(<ShrinkingTitle />);
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+
+      await userEvent.setup().click(screen.getByText('Vaciar'));
+
+      await waitFor(() => expect(dialog()).not.toHaveAttribute('aria-labelledby'));
+    });
+
+    // El header que pasa de vacío a tener título tiene que llevar el id en ese
+    // mismo commit: si lo tomara en un efecto, el diálogo ya habría mirado.
+    it('nombra el diálogo cuando el header pasa de vacío a tener título', async () => {
+      function Growing() {
+        const [titled, setTitled] = useState(false);
+        return (
+          <>
+            <button type="button" onClick={() => setTitled(true)}>Titular</button>
+            <DModal name="myDialog">
+              <DModal.Header showCloseButton>{titled ? 'Ajustes' : null}</DModal.Header>
+            </DModal>
+          </>
+        );
+      }
+      render(<Growing />);
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+
+      await userEvent.setup().click(screen.getByText('Titular'));
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+      expect(dialog()).toHaveAccessibleName('Ajustes');
+    });
+
+    // El nombre del contenedor se compone con el de sus descendientes, no solo
+    // con su texto.
+    it('nombra el diálogo con un título del header que nombra por aria-label', () => {
+      render(
+        <DModal name="myDialog">
+          {/* eslint-disable-next-line jsx-a11y/heading-has-content */}
+          <DModal.Header><h2 aria-label="Ajustes" /></DModal.Header>
+        </DModal>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+    });
+
+    // Un `aria-labelledby` dentro de otro no se sigue: el nombre quedaría vacío.
+    it('no toma un título vacío que apunta a otro con aria-labelledby', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      render(
+        <>
+          <h2 id="otroTitulo">Otro título</h2>
+          <DModal name="nestedLabelledby">
+            <DModal.Body>
+              {/* eslint-disable-next-line jsx-a11y/heading-has-content */}
+              <h2 id="nestedLabelledbyLabel" aria-labelledby="otroTitulo" />
+            </DModal.Body>
+          </DModal>
+        </>,
+      );
+
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('has no accessible name'));
+      warn.mockRestore();
+    });
+
+    // El título puede llegar de una consulta, dentro de un hijo del header que
+    // se actualiza solo: el diálogo no re-renderiza con él.
+    it('toma el título que llega dentro de un hijo del header', async () => {
+      function LateTitle() {
+        const [title, setTitle] = useState('');
+        useEffect(() => { setTitle('Tarde'); }, []);
+        return title ? <h5>{title}</h5> : null;
+      }
+      render(
+        <DModal name="myDialog">
+          <DModal.Header><LateTitle /></DModal.Header>
+        </DModal>,
+      );
+
+      await waitFor(() => expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel'));
+      expect(dialog()).toHaveAccessibleName('Tarde');
+    });
+
+    // jsdom no calcula el nombre desde un `title` descendiente; el navegador sí.
+    it('toma un título que nombra con el atributo title nativo', () => {
+      render(
+        <DModal name="myDialog">
+          <DModal.Header><span title="Ajustes" /></DModal.Header>
+        </DModal>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel');
+    });
+
+    it('toma el atributo title que llega después de abrir', async () => {
+      render(
+        <DModal name="myDialog">
+          <DModal.Header><span data-testid="title" /></DModal.Header>
+        </DModal>,
+      );
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+
+      screen.getByTestId('title').setAttribute('title', 'Tarde');
+
+      await waitFor(() => expect(dialog()).toHaveAttribute('aria-labelledby', 'myDialogLabel'));
+    });
+
+    it('nombra el diálogo con ariaLabel, sin header', () => {
+      render(
+        <DModal name="myDialog" ariaLabel="Mi diálogo">
+          <DModal.Body>Cuerpo</DModal.Body>
+        </DModal>,
+      );
+
+      expect(dialog()).toHaveAccessibleName('Mi diálogo');
+      expect(dialog()).not.toHaveAttribute('aria-labelledby');
+    });
+
+    it('respeta ariaLabelledby con el título fuera del header', () => {
+      render(
+        <>
+          <h2 id="tituloExterno">Título externo</h2>
+          <DModal name="myDialog" ariaLabelledby="tituloExterno">
+            <DModal.Body>Cuerpo</DModal.Body>
+          </DModal>
+        </>,
+      );
+
+      expect(dialog()).toHaveAttribute('aria-labelledby', 'tituloExterno');
+      expect(dialog()).toHaveAccessibleName('Título externo');
+    });
+
+    it('avisa una vez cuando el diálogo abre sin nombre, y no cuando lo tiene', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      // El aviso espera un microtask, para no adelantarse al título que el
+      // header registra en su efecto de capa.
+      const settle = () => act(async () => {});
+
+      render(<DModal name="sinNombre"><DModal.Body>Cuerpo</DModal.Body></DModal>);
+      await settle();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('has no accessible name');
+
+      render(<DModal name="conTitulo"><DModal.Header>Título</DModal.Header></DModal>);
+      render(<DModal name="conCuerpo"><DModal.Body><h2 id="conCuerpoLabel">T</h2></DModal.Body></DModal>);
+      render(<DModal name="conAriaLabel" ariaLabel="Nombre" />);
+      await settle();
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      warn.mockRestore();
     });
   });
 });
