@@ -13,7 +13,7 @@ jobs:
     if: github.event.action == 'opened' || github.event.changes.base
     runs-on: ubuntu-latest
     steps:
-      - uses: TimonVS/pr-labeler-action@v4
+      - uses: TimonVS/pr-labeler-action@v5
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           configuration-path: .github/labeler.yml # optional, .github/pr-labeler.yml is the default value
